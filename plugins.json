@@ -1,0 +1,47 @@
+[
+  {
+    "url": "https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/ExtraFlix.cs3",
+    "status": 1,
+    "version": 4,
+    "name": "ExtraFlix",
+    "internalName": "ExtraFlix",
+    "authors": [
+      "Custom"
+    ],
+    "description": "ExtraFlix v4 (e16.extraflix.mobi) \u2014 Pixeldrain /api/file/ direct fix + skips dead 404 links, isolated extractors, Untouched HQ/4K Multi-Audio, Tamil Movies category.",
+    "fileSize": 55530,
+    "repositoryUrl": "https://github.com/Kinguser1404/MyCS3-Repo",
+    "language": "en",
+    "tvTypes": [
+      "Movie",
+      "TvSeries",
+      "Anime"
+    ],
+    "iconUrl": "https://e16.extraflix.mobi/wp-content/uploads/2024/01/favicon.png",
+    "apiVersion": 1,
+    "fileHash": "sha256-6ef3804f3a7b7b34abd4db93b5ab0b47f7d1b5a758f844e3225667b343d96ea0"
+  },
+  {
+    "url": "https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/MoviesHuntFix.cs3",
+    "status": 1,
+    "version": 5,
+    "name": "MoviesHunt Fix",
+    "internalName": "MoviesHuntFix",
+    "authors": [
+      "Faisal",
+      "CustomFix"
+    ],
+    "description": "MoviesHunt Fix v5 \u2014 isolated extractors (no global label hijacking), lookup.php JSON search, h4/h5 AbhiLinks series, movieshunt.cam.",
+    "fileSize": 53678,
+    "repositoryUrl": "https://github.com/Kinguser1404/MyCS3-Repo",
+    "language": "en",
+    "tvTypes": [
+      "Movie",
+      "TvSeries",
+      "Anime"
+    ],
+    "iconUrl": "https://movieshunt.cam/wp-content/uploads/2024/11/favicon-icon.png",
+    "apiVersion": 1,
+    "fileHash": "sha256-97f97160ed0cc63ae2d8ac48c009b255013a3a44e3b3a284fe915f0b40383064"
+  }
+]
