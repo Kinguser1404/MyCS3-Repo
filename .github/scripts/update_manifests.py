@@ -19,6 +19,7 @@ MODULES = [
     ("Movies4u", "Movies4u.cs3"),
     ("MirrorPlayer", "MirrorPlayer.cs3"),
     ("TamilGun", "TamilGun.cs3"),
+    ("MoviesDrive", "MoviesDrive.cs3"),
 ]
 
 

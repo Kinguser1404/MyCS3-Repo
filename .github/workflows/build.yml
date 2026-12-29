@@ -10,6 +10,7 @@ on:
       - "Movies4u/**"
       - "MirrorPlayer/**"
       - "TamilGun/**"
+      - "MoviesDrive/**"
       - "build.gradle.kts"
       - "settings.gradle.kts"
       - "gradle.properties"
@@ -55,7 +56,7 @@ jobs:
         env:
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
-          gradle :ExtraFlix:make :MoviesHuntFix:make :Movies4u:make :MirrorPlayer:make :TamilGun:make --no-daemon --console=plain
+          gradle :ExtraFlix:make :MoviesHuntFix:make :Movies4u:make :MirrorPlayer:make :TamilGun:make :MoviesDrive:make --no-daemon --console=plain
 
       - name: Verify checksums and update manifests
         run: |
@@ -69,7 +70,7 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add ExtraFlix.cs3 MoviesHuntFix.cs3 Movies4u.cs3 MirrorPlayer.cs3 TamilGun.cs3 plugins.json repo.json
+          git add ExtraFlix.cs3 MoviesHuntFix.cs3 Movies4u.cs3 MirrorPlayer.cs3 TamilGun.cs3 MoviesDrive.cs3 plugins.json repo.json
           git commit -m "Auto-build .cs3 plugins and update manifests [skip ci]"
           git pull --rebase origin main
           git push origin main
