@@ -144,6 +144,22 @@ class Movies4u : MainAPI() {
         }
     }
 
+    private suspend fun fetchDocWithRetry(url: String, referer: String? = null): Document {
+        var lastError: Throwable? = null
+        for (attempt in 1..2) {
+            try {
+                return if (referer != null) {
+                    app.get(url, referer = referer, timeout = 30).document
+                } else {
+                    app.get(url, timeout = 30).document
+                }
+            } catch (e: Throwable) {
+                lastError = e
+            }
+        }
+        throw lastError ?: RuntimeException("Failed to load $url")
+    }
+
     override suspend fun getMainPage(page: Int, request: MainPageRequest): HomePageResponse {
         val base = getLatestMainUrl()
         mainUrl = base
@@ -154,7 +170,7 @@ class Movies4u : MainAPI() {
             page <= 1 -> "$base$path/"
             else -> "$base$path/page/$page/"
         }
-        val doc = app.get(url, timeout = 15).document
+        val doc = fetchDocWithRetry(url)
         val items = doc.select("article.entry-card, article")
             .mapNotNull { parseCard(it, base) }
             .distinctBy { it.url }
@@ -166,13 +182,13 @@ class Movies4u : MainAPI() {
         val base = getLatestMainUrl()
         mainUrl = base
         val encoded = URLEncoder.encode(query.trim(), "UTF-8")
-        val doc1 = app.get("$base/?s=$encoded", timeout = 15).document
+        val doc1 = fetchDocWithRetry("$base/?s=$encoded")
         val results = doc1.select("article.entry-card, article")
             .mapNotNull { parseCard(it, base) }
             .toMutableList()
         if (doc1.selectFirst("a.next, a.page-numbers.next") != null) {
             try {
-                val doc2 = app.get("$base/page/2/?s=$encoded", timeout = 12).document
+                val doc2 = fetchDocWithRetry("$base/page/2/?s=$encoded")
                 results.addAll(doc2.select("article.entry-card, article").mapNotNull { parseCard(it, base) })
             } catch (_: Throwable) {
             }
@@ -221,68 +237,76 @@ class Movies4u : MainAPI() {
         pageTitle: String,
         base: String
     ): List<Episode> {
-        // Keep single episodes and range-pack episodes separate so ranges like "17-20"
-        // are NEVER mislabeled as fake single "Episode 17".
         val singles = LinkedHashMap<Pair<Int, Int>, MutableList<Pair<String, String>>>()
         val ranges = LinkedHashMap<Triple<Int, Int, Int>, MutableList<Pair<String, String>>>()
 
         val nonZipLinks = links.filterNot { isPackOrArchiveLabel(it.second) }.take(12)
 
-        for ((linkUrl, label) in nonZipLinks) {
+        // Fetch mdrive.mom pages in parallel so multi-quality series load in ~1s instead of timing out.
+        val fetched = nonZipLinks.amap { (linkUrl, label) ->
             val lowerUrl = linkUrl.lowercase()
             val seasonFromLabel = seasonRegex.find(label)?.groupValues?.getOrNull(1)?.toIntOrNull()
                 ?: seasonRegex.find(pageTitle)?.groupValues?.getOrNull(1)?.toIntOrNull()
                 ?: 1
-
             if (lowerUrl.contains("mdrive.")) {
                 try {
-                    val mDoc = app.get(linkUrl, referer = "$base/", timeout = 15).document
-                    val mTitle = mDoc.selectFirst("h1, h2")?.text()?.trim().orEmpty()
-                    val mSeason = seasonRegex.find(mTitle)?.groupValues?.getOrNull(1)?.toIntOrNull()
-                        ?: seasonFromLabel
-                    val qualityHint = when {
-                        mTitle.contains("2160p", true) || mTitle.contains("4K", true) -> "2160p"
-                        mTitle.contains("1080p", true) -> "1080p"
-                        mTitle.contains("720p", true) -> "720p"
-                        mTitle.contains("480p", true) -> "480p"
-                        else -> ""
-                    }
-                    val fullHint = "$mTitle $label $qualityHint".trim()
-
-                    var currentEp = 0
-                    var currentRange: Pair<Int, Int>? = null
-                    for (el in mDoc.select("h1, h2, h3, h4, h5, a[href]")) {
-                        val tag = el.tagName().lowercase()
-                        if (tag.startsWith("h")) {
-                            val hText = el.text().trim()
-                            val rMatch = rangeEpisodeRegex.find(hText)
-                            if (rMatch != null) {
-                                val startEp = rMatch.groupValues[1].toIntOrNull() ?: 0
-                                val endEp = rMatch.groupValues[2].toIntOrNull() ?: 0
-                                if (startEp > 0 && endEp > startEp && endEp < 500) {
-                                    currentEp = 0
-                                    currentRange = startEp to endEp
-                                    continue
-                                }
-                            }
-                            val epMatch = episodeRegex.find(hText)?.groupValues?.getOrNull(1)?.toIntOrNull()
-                            if (epMatch != null && epMatch > 0 && epMatch < 500) {
-                                currentEp = epMatch
-                                currentRange = null
-                            }
-                            continue
-                        }
-                        val href = absoluteUrl(el.attr("href"), base)
-                        if (!isSupportedMirror(href)) continue
-                        if (currentEp > 0) {
-                            singles.getOrPut(mSeason to currentEp) { mutableListOf() }.add(href to fullHint)
-                        } else if (currentRange != null) {
-                            val r = currentRange
-                            ranges.getOrPut(Triple(mSeason, r.first, r.second)) { mutableListOf() }
-                                .add(href to fullHint)
-                        }
-                    }
+                    val mDoc = fetchDocWithRetry(linkUrl, "$base/")
+                    Triple(linkUrl, label, mDoc to seasonFromLabel)
                 } catch (_: Throwable) {
+                    null
+                }
+            } else {
+                Triple(linkUrl, label, null to seasonFromLabel)
+            }
+        }.filterNotNull()
+
+        for ((linkUrl, label, docAndSeason) in fetched) {
+            val (mDoc, seasonFromLabel) = docAndSeason
+            if (mDoc != null) {
+                val mTitle = mDoc.selectFirst("h1, h2")?.text()?.trim().orEmpty()
+                val mSeason = seasonRegex.find(mTitle)?.groupValues?.getOrNull(1)?.toIntOrNull()
+                    ?: seasonFromLabel
+                val qualityHint = when {
+                    mTitle.contains("2160p", true) || mTitle.contains("4K", true) -> "2160p"
+                    mTitle.contains("1080p", true) -> "1080p"
+                    mTitle.contains("720p", true) -> "720p"
+                    mTitle.contains("480p", true) -> "480p"
+                    else -> ""
+                }
+                val fullHint = "$mTitle $label $qualityHint".trim()
+
+                var currentEp = 0
+                var currentRange: Pair<Int, Int>? = null
+                for (el in mDoc.select("h1, h2, h3, h4, h5, a[href]")) {
+                    val tag = el.tagName().lowercase()
+                    if (tag.startsWith("h")) {
+                        val hText = el.text().trim()
+                        val rMatch = rangeEpisodeRegex.find(hText)
+                        if (rMatch != null) {
+                            val startEp = rMatch.groupValues[1].toIntOrNull() ?: 0
+                            val endEp = rMatch.groupValues[2].toIntOrNull() ?: 0
+                            if (startEp > 0 && endEp > startEp && endEp < 500) {
+                                currentEp = 0
+                                currentRange = startEp to endEp
+                                continue
+                            }
+                        }
+                        val epMatch = episodeRegex.find(hText)?.groupValues?.getOrNull(1)?.toIntOrNull()
+                        if (epMatch != null && epMatch > 0 && epMatch < 500) {
+                            currentEp = epMatch
+                            currentRange = null
+                        }
+                        continue
+                    }
+                    val href = absoluteUrl(el.attr("href"), base)
+                    if (!isSupportedMirror(href)) continue
+                    if (currentEp > 0) {
+                        singles.getOrPut(mSeason to currentEp) { mutableListOf() }.add(href to fullHint)
+                    } else if (currentRange != null) {
+                        val r = currentRange
+                        ranges.getOrPut(Triple(mSeason, r.first, r.second)) { mutableListOf() }
+                            .add(href to fullHint)
+                    }
                 }
             } else if (isSupportedMirror(linkUrl)) {
                 val rMatch = rangeEpisodeRegex.find(label)
@@ -344,7 +368,7 @@ class Movies4u : MainAPI() {
     override suspend fun load(url: String): LoadResponse {
         val base = getLatestMainUrl()
         mainUrl = base
-        val doc = app.get(url, timeout = 15).document
+        val doc = fetchDocWithRetry(url)
         val rawTitle = doc.selectFirst("h1.page-title, h1.entry-title, h1")?.text()?.trim().orEmpty()
         val title = cleanTitle(rawTitle.ifBlank { "Movies4u" })
         val poster = doc.selectFirst("meta[property=og:image]")?.attr("content")?.trim()?.ifBlank { null }
@@ -447,7 +471,7 @@ class Movies4u : MainAPI() {
             val lower = entryUrl.lowercase()
             if (lower.contains("mdrive.")) {
                 try {
-                    val mDoc = app.get(entryUrl, referer = "$base/", timeout = 15).document
+                    val mDoc = fetchDocWithRetry(entryUrl, "$base/")
                     val mTitle = mDoc.selectFirst("h1, h2")?.text()?.trim().orEmpty()
                     var currentQuality = ""
                     val mirrors = mutableListOf<Pair<String, String>>()

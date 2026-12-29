@@ -1,7 +1,7 @@
-version = 2
+version = 3
 
 cloudstream {
-    description = "Movies4u v2 — Auto domain updater, fixed series range-pack episode detection (no mislabeled single eps), fastdl.beer direct support, parallel mirror loading, and HDR/HEVC/4K/Tamil tags."
+    description = "Movies4u v3 — Connection timeout fix (30s timeout + auto retry + parallel mdrive episode fetch), auto domain updater, range-pack fix, fastdl.beer, HDR/HEVC/4K/Tamil tags."
     authors = listOf("Custom")
     status = 1
     tvTypes = listOf("Movie", "TvSeries", "Anime")

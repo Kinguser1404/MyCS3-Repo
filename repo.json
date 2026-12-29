@@ -1,6 +1,6 @@
 {
   "name": "MyCS3 Repo",
-  "description": "Unified CloudStream 3 repository with ExtraFlix (v5), MoviesHunt Fix (v6), Movies4u (v2), and Mirror Player (v2) \u2014 auto domain updater, editable playlist.json, isolated extractors.",
+  "description": "Unified CloudStream 3 repository with ExtraFlix (v5), MoviesHunt Fix (v6), Movies4u (v3), and Mirror Player (v2) \u2014 auto domain updater, editable playlist.json, isolated extractors.",
   "manifestVersion": 1,
   "repositoryUrl": "https://github.com/Kinguser1404/MyCS3-Repo",
   "pluginLists": [
