@@ -1,0 +1,650 @@
+package com.mirrorplayer
+
+import com.lagradost.cloudstream3.Episode
+import com.lagradost.cloudstream3.HomePageResponse
+import com.lagradost.cloudstream3.LoadResponse
+import com.lagradost.cloudstream3.MainAPI
+import com.lagradost.cloudstream3.MainPageRequest
+import com.lagradost.cloudstream3.SearchResponse
+import com.lagradost.cloudstream3.SubtitleFile
+import com.lagradost.cloudstream3.TvType
+import com.lagradost.cloudstream3.app
+import com.lagradost.cloudstream3.base64Decode
+import com.lagradost.cloudstream3.mainPageOf
+import com.lagradost.cloudstream3.newEpisode
+import com.lagradost.cloudstream3.newHomePageResponse
+import com.lagradost.cloudstream3.newMovieLoadResponse
+import com.lagradost.cloudstream3.newMovieSearchResponse
+import com.lagradost.cloudstream3.newTvSeriesLoadResponse
+import com.lagradost.cloudstream3.utils.ExtractorLink
+import com.lagradost.cloudstream3.utils.ExtractorLinkType
+import com.lagradost.cloudstream3.utils.Qualities
+import com.lagradost.cloudstream3.utils.loadExtractor
+import com.lagradost.cloudstream3.utils.newExtractorLink
+import org.json.JSONObject
+import java.net.URI
+import java.util.Locale
+
+class MirrorPlayer : MainAPI() {
+    override var mainUrl = "https://hubcloud.mov"
+    override var name = "Mirror Player"
+    override val hasMainPage = true
+    override var lang = "en"
+    override val hasDownloadSupport = true
+    override val supportedTypes = setOf(TvType.Movie, TvType.TvSeries)
+
+    override val mainPage = mainPageOf(
+        "guide" to "Paste Link in Search (Sample Pack)"
+    )
+
+    private val varUrlRegex = Regex("""var\s+url\s*=\s*['"]([^'"]+)['"]""")
+    private val doubleAtobRegex = Regex(
+        """var\s+url\s*=\s*atob\s*\(\s*atob\s*\(\s*['"]([^'"]+)['"]\s*\)\s*\)"""
+    )
+    private val packJsonRegex = Regex(
+        """const\s+packData\s*=\s*JSON\.parse\s*\(\s*`([\s\S]*?)`\s*\)"""
+    )
+    private val seRegex = Regex("""[Ss](\d{1,2})\s*[Ee](\d{1,3})""")
+    private val epOnlyRegex = Regex("""(?:Episode|Ep\.?|E)\s*0*(\d{1,3})\b""", RegexOption.IGNORE_CASE)
+
+    private fun extractBaseUrl(url: String): String {
+        return try {
+            val uri = URI(url)
+            val scheme = uri.scheme ?: "https"
+            val host = uri.host ?: return url
+            "$scheme://$host"
+        } catch (_: Throwable) {
+            url
+        }
+    }
+
+    private fun resolveHref(raw: String, base: String): String {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty()) return ""
+        return when {
+            trimmed.startsWith("http://") || trimmed.startsWith("https://") -> trimmed
+            trimmed.startsWith("//") -> "https:$trimmed"
+            trimmed.startsWith("/") -> "$base$trimmed"
+            else -> "$base/$trimmed"
+        }
+    }
+
+    private fun decodeBase64Safe(raw: String): String? {
+        var padded = raw.trim().replace('-', '+').replace('_', '/')
+        val rem = padded.length % 4
+        if (rem != 0) padded += "=".repeat(4 - rem)
+        return try {
+            base64Decode(padded)
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    private fun isArchiveUrl(url: String): Boolean {
+        val path = url.substringBefore("?").lowercase()
+        return path.endsWith(".zip") || path.endsWith(".rar") || path.endsWith(".7z")
+    }
+
+    private fun isBlockedHtml(html: String): Boolean {
+        val lower = html.lowercase()
+        return lower.contains("<title>just a moment") ||
+            lower.contains("cf-turnstile") ||
+            lower.contains("challenges.cloudflare.com/turnstile")
+    }
+
+    private fun parseQuality(text: String): Int {
+        return when {
+            text.contains("2160p", true) || text.contains("4K", true) -> Qualities.P2160.value
+            text.contains("1080p", true) -> Qualities.P1080.value
+            text.contains("720p", true) -> Qualities.P720.value
+            text.contains("480p", true) -> Qualities.P480.value
+            text.contains("360p", true) -> Qualities.P360.value
+            else -> Qualities.Unknown.value
+        }
+    }
+
+    private fun formatBytes(bytes: Long): String {
+        if (bytes <= 0L) return ""
+        val mb = bytes / (1024.0 * 1024.0)
+        return if (mb >= 1024.0) {
+            String.format(Locale.US, "%.2f GB", mb / 1024.0)
+        } else {
+            String.format(Locale.US, "%.0f MB", mb)
+        }
+    }
+
+    private fun extractTags(text: String): String {
+        val parts = mutableListOf<String>()
+        when {
+            text.contains("2160p", true) || text.contains("4K", true) -> parts.add("4K")
+            text.contains("1080p", true) -> parts.add("1080p")
+            text.contains("720p", true) -> parts.add("720p")
+            text.contains("480p", true) -> parts.add("480p")
+        }
+        val lower = text.lowercase()
+        when {
+            lower.contains("multi") -> parts.add("MULTi")
+            lower.contains("tamil") || Regex("""\btam\b""").containsMatchIn(lower) -> parts.add("TAM")
+            lower.contains("dual") -> parts.add("DUAL")
+            lower.contains("telugu") || Regex("""\btel\b""").containsMatchIn(lower) -> parts.add("TEL")
+            lower.contains("hindi") || Regex("""\bhin\b""").containsMatchIn(lower) -> parts.add("HIN")
+        }
+        return if (parts.isNotEmpty()) " [${parts.joinToString(" ")}]" else ""
+    }
+
+    private fun cleanSeriesTitle(fileName: String): String {
+        val beforeSe = fileName.substringBefore(seRegex.find(fileName)?.value ?: "")
+            .replace('.', ' ')
+            .replace('_', ' ')
+            .trim()
+        return if (beforeSe.isNotBlank()) beforeSe else "Mirror Pack"
+    }
+
+    private fun cleanEpisodeTitle(fileName: String): String {
+        val noExt = fileName.substringBeforeLast('.')
+        val m = seRegex.find(noExt) ?: return noExt.replace('.', ' ').trim()
+        val after = noExt.substring(m.range.last + 1)
+            .replace(Regex("""\b(2160p|1080p|720p|480p|4K|WEB-DL|WEBRip|BluRay|HDRip|JioHotStar|JIOHS|NF|AMZN|MULTi|AAC|DDP|H\.?264|H\.?265|x264|x265|HEVC).*$""", RegexOption.IGNORE_CASE), "")
+            .replace('.', ' ')
+            .replace('_', ' ')
+            .trim(' ', '-', '[', ']')
+        return after
+    }
+
+    private fun describeUrl(url: String): String {
+        val host = try {
+            URI(url).host.orEmpty()
+        } catch (_: Throwable) {
+            ""
+        }
+        return when {
+            url.contains("/video/packs/", true) -> "Open HubCloud Pack ($host)"
+            url.contains("hubcloud.", true) -> "Open HubCloud Link ($host)"
+            url.contains("gdflix.", true) -> "Open GDFlix Link ($host)"
+            url.contains("hubdrive.", true) -> "Open HubDrive Link ($host)"
+            url.contains("pixeldrain.", true) -> "Open PixelDrain Link"
+            else -> "Open Direct Stream ($host)"
+        }
+    }
+
+    private fun dedupeKey(url: String): String {
+        return url.substringBefore("?").lowercase()
+    }
+
+    private suspend fun resolveValidPixeldrainUrl(rawUrl: String): String? {
+        val clean = rawUrl.trim()
+        if (!clean.contains("/u/", ignoreCase = true)) return clean
+        val base = extractBaseUrl(clean)
+        val id = clean.substringAfter("/u/").substringBefore("?").substringBefore("/").trim()
+        if (id.isEmpty()) return null
+        return try {
+            val infoRes = app.get("$base/api/file/$id/info", timeout = 8)
+            if (infoRes.code == 404 || infoRes.text.contains("not_found", true)) null
+            else "$base/api/file/$id?download"
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    override suspend fun getMainPage(page: Int, request: MainPageRequest): HomePageResponse {
+        val items = if (page <= 1) {
+            listOf(
+                newMovieSearchResponse(
+                    "The Court S01E65-E68 (Sample Pack)",
+                    "https://hubcloud.mov/video/packs/p2i3h3o9mnzzy1h",
+                    TvType.TvSeries
+                )
+            )
+        } else {
+            emptyList()
+        }
+        return newHomePageResponse(request.name, items, false)
+    }
+
+    override suspend fun search(query: String): List<SearchResponse> {
+        // Users can paste one or more http(s) URLs directly into CloudStream Search.
+        val urls = Regex("""https?://\S+""")
+            .findAll(query.trim())
+            .map { it.value.trimEnd(',', ';', ')') }
+            .distinct()
+            .toList()
+
+        if (urls.isEmpty()) return emptyList()
+
+        return urls.map { u ->
+            val type = if (u.contains("/pack", true)) TvType.TvSeries else TvType.Movie
+            newMovieSearchResponse(describeUrl(u), u, type)
+        }
+    }
+
+    override suspend fun load(url: String): LoadResponse {
+        val cleanUrl = url.trim()
+        val pageBase = extractBaseUrl(cleanUrl)
+
+        // 1. HubCloud Video Pack (/video/packs/<id>) -> full TvSeries with real episode list
+        if (cleanUrl.contains("/video/packs/", ignoreCase = true)) {
+            val res = app.get(cleanUrl, referer = "$pageBase/", timeout = 15)
+            val html = res.text
+            val jsonRaw = packJsonRegex.find(html)?.groupValues?.getOrNull(1)
+            if (!jsonRaw.isNullOrBlank()) {
+                val packObj = try {
+                    JSONObject(jsonRaw)
+                } catch (_: Throwable) {
+                    try {
+                        JSONObject(jsonRaw.replace("\\\"", "\"").replace("\\\\", "\\"))
+                    } catch (_: Throwable) {
+                        null
+                    }
+                }
+                val files = packObj?.optJSONArray("files")
+                if (files != null && files.length() > 0) {
+                    val episodes = mutableListOf<Episode>()
+                    var seriesName = "HubCloud Pack"
+                    for (i in 0 until files.length()) {
+                        val f = files.optJSONObject(i) ?: continue
+                        val shareId = f.optString("share_id").trim()
+                        if (shareId.isEmpty()) continue
+                        val fileName = f.optString("file_name").trim()
+                        val fileSize = formatBytes(f.optLong("file_size", 0L))
+                        if (i == 0 && fileName.isNotBlank()) {
+                            seriesName = cleanSeriesTitle(fileName)
+                        }
+                        val seMatch = seRegex.find(fileName)
+                        val seasonNum = seMatch?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 1
+                        val epNum = seMatch?.groupValues?.getOrNull(2)?.toIntOrNull()
+                            ?: epOnlyRegex.find(fileName)?.groupValues?.getOrNull(1)?.toIntOrNull()
+                            ?: (i + 1)
+                        val epTitleRaw = cleanEpisodeTitle(fileName)
+                        val epDisplay = buildString {
+                            if (epTitleRaw.isNotBlank()) append(epTitleRaw) else append("Episode $epNum")
+                            if (fileSize.isNotBlank()) append(" [$fileSize]")
+                        }
+                        val epUrl = "$pageBase/video/$shareId"
+                        episodes.add(
+                            newEpisode(epUrl) {
+                                this.name = epDisplay
+                                this.season = seasonNum
+                                this.episode = epNum
+                            }
+                        )
+                    }
+                    if (episodes.isNotEmpty()) {
+                        val sorted = episodes.sortedWith(compareBy({ it.season ?: 1 }, { it.episode ?: 0 }))
+                        return newTvSeriesLoadResponse(seriesName, cleanUrl, TvType.TvSeries, sorted) {
+                            this.plot = "Direct HubCloud pack (${sorted.size} episodes). Paste any other HubCloud/GDFlix/HubDrive link in Search to play."
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2. GDFlix Pack (/pack/<id>) -> TvSeries of /file/<id> items if non-gated
+        if (cleanUrl.contains("gdflix.", true) && cleanUrl.contains("/pack/", true)) {
+            val res = app.get(cleanUrl, referer = "$pageBase/", timeout = 15)
+            if (res.code == 200 && !isBlockedHtml(res.text)) {
+                val doc = res.document
+                val episodes = mutableListOf<Episode>()
+                var seriesName = "GDFlix Pack"
+                val titleEl = doc.selectFirst("h5, h4, h3, title")
+                if (titleEl != null) {
+                    val t = titleEl.text().replace("GDFlix |", "").trim()
+                    if (t.isNotBlank()) seriesName = cleanSeriesTitle(t)
+                }
+                val fileLinks = doc.select("a[href*=/file/]").distinctBy { it.attr("href").trim() }
+                for ((idx, a) in fileLinks.withIndex()) {
+                    val fUrl = resolveHref(a.attr("href"), pageBase)
+                    val fName = a.text().trim()
+                    if (fUrl.isBlank() || fName.isBlank()) continue
+                    val seMatch = seRegex.find(fName)
+                    val seasonNum = seMatch?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 1
+                    val epNum = seMatch?.groupValues?.getOrNull(2)?.toIntOrNull()
+                        ?: epOnlyRegex.find(fName)?.groupValues?.getOrNull(1)?.toIntOrNull()
+                        ?: (idx + 1)
+                    val epTitle = cleanEpisodeTitle(fName).ifBlank { fName }
+                    episodes.add(
+                        newEpisode(fUrl) {
+                            this.name = epTitle
+                            this.season = seasonNum
+                            this.episode = epNum
+                        }
+                    )
+                }
+                if (episodes.isNotEmpty()) {
+                    val sorted = episodes.sortedWith(compareBy({ it.season ?: 1 }, { it.episode ?: 0 }))
+                    return newTvSeriesLoadResponse(seriesName, cleanUrl, TvType.TvSeries, sorted)
+                }
+            }
+        }
+
+        // 3. Single file / movie / video link
+        val title = try {
+            val seg = URI(cleanUrl).path.trimEnd('/').substringAfterLast('/')
+            seg.ifBlank { describeUrl(cleanUrl) }
+        } catch (_: Throwable) {
+            describeUrl(cleanUrl)
+        }
+        return newMovieLoadResponse(title, cleanUrl, TvType.Movie, cleanUrl) {
+            this.plot = "Direct mirror link. Tap Play to resolve non-gated streams."
+        }
+    }
+
+    private suspend fun resolveHubCloud(
+        url: String,
+        subtitleCallback: (SubtitleFile) -> Unit,
+        callback: (ExtractorLink) -> Unit,
+        emitted: MutableSet<String>
+    ) {
+        val pageBase = extractBaseUrl(url)
+        val firstRes = app.get(url, referer = "$pageBase/", timeout = 15)
+        if (firstRes.code == 403 || firstRes.code == 404 || isBlockedHtml(firstRes.text)) return
+        val firstHtml = firstRes.text
+        val firstDoc = firstRes.document
+
+        // Handle /video/, /drive/, and /box/
+        var nextHref: String? = null
+        val vdLink = firstDoc.selectFirst("div.vd > center > a[href]")
+        if (vdLink != null) {
+            nextHref = vdLink.attr("href").trim()
+        }
+        if (nextHref.isNullOrBlank()) {
+            for (a in firstDoc.select("a[href]")) {
+                val txt = a.text().trim()
+                val href = a.attr("href").trim()
+                if (txt.contains("Generate Direct Download", true) ||
+                    href.contains("hubcloud.php", true) ||
+                    href.contains("gamerxyt.com", true) ||
+                    (url.contains("/box/", true) && href.contains("?t="))
+                ) {
+                    nextHref = href
+                    break
+                }
+            }
+        }
+        val nextUrl = (
+            nextHref
+                ?: varUrlRegex.find(firstHtml)?.groupValues?.getOrNull(1)
+                ?: doubleAtobRegex.find(firstHtml)?.groupValues?.getOrNull(1)?.let { enc ->
+                    decodeBase64Safe(enc)?.let { decodeBase64Safe(it) }
+                }
+            )?.let { resolveHref(it, pageBase) }
+
+        if (nextUrl.isNullOrBlank()) return
+
+        val step2Base = extractBaseUrl(nextUrl)
+        val step2Res = app.get(nextUrl, referer = url, timeout = 15)
+        if (step2Res.code == 403 || step2Res.code == 404 || isBlockedHtml(step2Res.text)) return
+        val doc = step2Res.document
+
+        val header = doc.select("div.card-header, h5.card-title, h1, h4").firstOrNull()?.text()?.trim().orEmpty()
+        val fileMeta = if (header.isNotBlank()) header else firstDoc.title()
+        val size = doc.select("i#size").text().trim()
+        val quality = parseQuality(fileMeta)
+        val metaTag = extractTags(fileMeta)
+        val sizeSuffix = if (size.isNotBlank()) " [$size]" else ""
+
+        val buttons = doc.select("a.btn[href], h2 a[href], div.downloads-btns-div a[href]")
+            .distinctBy { it.attr("href").trim() }
+
+        for (btn in buttons) {
+            val text = btn.text().trim()
+            val rawHref = btn.attr("href").trim()
+            if (rawHref.isEmpty() || rawHref.startsWith("#") || rawHref.startsWith("javascript:")) continue
+            val link = resolveHref(rawHref, step2Base)
+            val linkLower = link.lowercase()
+
+            if (linkLower.contains("/tg/") || linkLower.contains("t.me/") ||
+                linkLower.contains("winexch") || linkLower.contains("tinyurl") ||
+                isArchiveUrl(link)
+            ) continue
+
+            when {
+                text.contains("FSLv2", true) -> {
+                    if (emitted.add(dedupeKey(link))) {
+                        callback.invoke(
+                            newExtractorLink(
+                                source = name,
+                                name = "HubCloud$metaTag [FSLv2]$sizeSuffix",
+                                url = link,
+                                type = ExtractorLinkType.VIDEO
+                            ) {
+                                this.quality = quality
+                            }
+                        )
+                    }
+                }
+                text.contains("FSL", true) -> {
+                    if (emitted.add(dedupeKey(link))) {
+                        callback.invoke(
+                            newExtractorLink(
+                                source = name,
+                                name = "HubCloud$metaTag [FSL]$sizeSuffix",
+                                url = link,
+                                type = ExtractorLinkType.VIDEO
+                            ) {
+                                this.quality = quality
+                            }
+                        )
+                    }
+                }
+                text.contains("Watch Online", true) && linkLower.contains("play4u/index.html?u=") -> {
+                    val encoded = link.substringAfter("?u=").substringBefore("&")
+                    val decoded = decodeBase64Safe(encoded)
+                    if (!decoded.isNullOrBlank() && decoded.startsWith("http") &&
+                        !isArchiveUrl(decoded) && emitted.add(dedupeKey(decoded))
+                    ) {
+                        callback.invoke(
+                            newExtractorLink(
+                                source = name,
+                                name = "HubCloud$metaTag [Direct]$sizeSuffix",
+                                url = decoded,
+                                type = ExtractorLinkType.VIDEO
+                            ) {
+                                this.quality = quality
+                            }
+                        )
+                    }
+                }
+                text.contains("PixelServer", true) || linkLower.contains("pixeldrain.") -> {
+                    val valid = resolveValidPixeldrainUrl(link)
+                    if (!valid.isNullOrBlank() && emitted.add(dedupeKey(valid))) {
+                        callback.invoke(
+                            newExtractorLink(
+                                source = name,
+                                name = "HubCloud$metaTag [PixelDrain]$sizeSuffix",
+                                url = valid,
+                                type = ExtractorLinkType.VIDEO
+                            ) {
+                                this.quality = quality
+                            }
+                        )
+                    }
+                }
+                text.contains("Gofile", true) || linkLower.contains("gofile.io") -> {
+                    try {
+                        loadExtractor(link, nextUrl, subtitleCallback, callback)
+                    } catch (_: Throwable) {
+                    }
+                }
+                text.contains("10Gbps", true) || text.contains("Download File", true) ||
+                    linkLower.contains("r2.cloudflarestorage.com") -> {
+                    if (emitted.add(dedupeKey(link))) {
+                        callback.invoke(
+                            newExtractorLink(
+                                source = name,
+                                name = "HubCloud$metaTag [Fast Cloud]$sizeSuffix",
+                                url = link,
+                                type = ExtractorLinkType.VIDEO
+                            ) {
+                                this.quality = quality
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun resolveGDFlix(
+        url: String,
+        subtitleCallback: (SubtitleFile) -> Unit,
+        callback: (ExtractorLink) -> Unit,
+        emitted: MutableSet<String>
+    ) {
+        val base = extractBaseUrl(url)
+        val res = app.get(url, referer = "$base/", timeout = 15)
+        if (res.code == 403 || res.code == 404 || res.text.contains("<title>just a moment", true)) return
+        val doc = res.document
+        val header = doc.select("ul.list-group li").firstOrNull()?.text()?.trim().orEmpty()
+        val quality = parseQuality(header)
+        val metaTag = extractTags(header)
+
+        for (a in doc.select("a.btn[href], div.text-center a[href]")) {
+            val txt = a.text().trim()
+            val rawHref = a.attr("href").trim()
+            if (rawHref.isEmpty() || rawHref.startsWith("#") || rawHref.startsWith("javascript:")) continue
+            val link = resolveHref(rawHref, base)
+            val linkLower = link.lowercase()
+
+            if (isArchiveUrl(link) || linkLower.contains("/login") || linkLower.contains("t.me/")) continue
+
+            when {
+                linkLower.contains("pixeldrain.") -> {
+                    val valid = resolveValidPixeldrainUrl(link)
+                    if (!valid.isNullOrBlank() && emitted.add(dedupeKey(valid))) {
+                        callback.invoke(
+                            newExtractorLink(
+                                source = name,
+                                name = "GDFlix$metaTag [PixelDrain]",
+                                url = valid,
+                                type = ExtractorLinkType.VIDEO
+                            ) {
+                                this.quality = quality
+                            }
+                        )
+                    }
+                }
+                (txt.contains("Instant", true) || txt.contains("Fast Cloud", true) ||
+                    linkLower.contains("r2.cloudflarestorage.com") || linkLower.contains("workers.dev")) &&
+                    !linkLower.contains("drivebot") && !linkLower.contains("goflix") -> {
+                    if (emitted.add(dedupeKey(link))) {
+                        callback.invoke(
+                            newExtractorLink(
+                                source = name,
+                                name = "GDFlix$metaTag [Direct]",
+                                url = link,
+                                type = ExtractorLinkType.VIDEO
+                            ) {
+                                this.quality = quality
+                            }
+                        )
+                    }
+                }
+                linkLower.contains("gofile.io") -> {
+                    try {
+                        loadExtractor(link, url, subtitleCallback, callback)
+                    } catch (_: Throwable) {
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun resolveHubDrive(
+        url: String,
+        subtitleCallback: (SubtitleFile) -> Unit,
+        callback: (ExtractorLink) -> Unit,
+        emitted: MutableSet<String>
+    ) {
+        val base = extractBaseUrl(url)
+        val res = app.get(url, referer = "$base/", timeout = 15)
+        if (res.code == 403 || res.code == 404 || isBlockedHtml(res.text)) return
+        val doc = res.document
+        val targets = doc.select("a[href*=hubcloud], a[href*=gdflix], a.btn[href]")
+            .map { resolveHref(it.attr("href"), base) }
+            .filter { href ->
+                href.startsWith("http") &&
+                    !href.contains("/tg/", true) &&
+                    !href.contains("t.me/", true) &&
+                    !href.contains("/login", true) &&
+                    (href.contains("hubcloud.", true) || href.contains("gdflix.", true))
+            }
+            .distinct()
+
+        for (target in targets) {
+            try {
+                if (target.contains("hubcloud.", true)) {
+                    resolveHubCloud(target, subtitleCallback, callback, emitted)
+                } else if (target.contains("gdflix.", true)) {
+                    resolveGDFlix(target, subtitleCallback, callback, emitted)
+                }
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    override suspend fun loadLinks(
+        data: String,
+        isCasting: Boolean,
+        subtitleCallback: (SubtitleFile) -> Unit,
+        callback: (ExtractorLink) -> Unit
+    ): Boolean {
+        val url = data.trim()
+        if (!url.startsWith("http")) return false
+        val lower = url.lowercase()
+        val emitted = mutableSetOf<String>()
+
+        when {
+            lower.contains("hubdrive.") -> resolveHubDrive(url, subtitleCallback, callback, emitted)
+            lower.contains("hubcloud.") -> resolveHubCloud(url, subtitleCallback, callback, emitted)
+            lower.contains("gdflix.") || lower.contains("gdlink.") -> resolveGDFlix(url, subtitleCallback, callback, emitted)
+            lower.contains("pixeldrain.") -> {
+                val valid = resolveValidPixeldrainUrl(url)
+                if (!valid.isNullOrBlank() && emitted.add(dedupeKey(valid))) {
+                    callback.invoke(
+                        newExtractorLink(
+                            source = name,
+                            name = "PixelDrain [Direct]",
+                            url = valid,
+                            type = ExtractorLinkType.VIDEO
+                        ) {
+                            this.quality = Qualities.Unknown.value
+                        }
+                    )
+                }
+            }
+            lower.contains("gofile.io") -> {
+                try {
+                    loadExtractor(url, null, subtitleCallback, callback)
+                    return true
+                } catch (_: Throwable) {
+                }
+            }
+            else -> {
+                val path = lower.substringBefore("?")
+                if (path.endsWith(".mkv") || path.endsWith(".mp4") || path.endsWith(".webm") || path.endsWith(".m3u8")) {
+                    if (emitted.add(dedupeKey(url))) {
+                        val isHls = path.endsWith(".m3u8")
+                        callback.invoke(
+                            newExtractorLink(
+                                source = name,
+                                name = "Direct Stream${extractTags(url)}",
+                                url = url,
+                                type = if (isHls) ExtractorLinkType.M3U8 else ExtractorLinkType.VIDEO
+                            ) {
+                                this.quality = parseQuality(url)
+                            }
+                        )
+                    }
+                } else {
+                    try {
+                        loadExtractor(url, null, subtitleCallback, callback)
+                        return true
+                    } catch (_: Throwable) {
+                    }
+                }
+            }
+        }
+
+        return emitted.isNotEmpty()
+    }
+}

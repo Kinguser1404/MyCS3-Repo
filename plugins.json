@@ -65,5 +65,26 @@
     "iconUrl": "https://movies4u.fan/wp-content/uploads/2025/09/cropped-faviconV2-300x300.png",
     "apiVersion": 1,
     "fileHash": "sha256-0e62172886ad14d1f9c47379aabd7807c790781ccbd2bf0f36d7bbe53b6cfb6d"
+  },
+  {
+    "url": "https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/MirrorPlayer.cs3",
+    "status": 1,
+    "version": 1,
+    "name": "Mirror Player",
+    "internalName": "MirrorPlayer",
+    "authors": [
+      "Custom"
+    ],
+    "description": "Paste any HubCloud (/video/packs/, /video/, /drive/, /box/), GDFlix, HubDrive, Pixeldrain, or direct MKV/MP4 URL into Search to stream directly. Packs auto-expand into full episode lists.",
+    "fileSize": 34889,
+    "repositoryUrl": "https://github.com/Kinguser1404/MyCS3-Repo",
+    "language": "en",
+    "tvTypes": [
+      "Movie",
+      "TvSeries"
+    ],
+    "iconUrl": "https://hubcloud.mov/favicon.ico",
+    "apiVersion": 1,
+    "fileHash": "sha256-e3b23f938cd26d772bc78971c126454da06ff23b80344b3904617d7c5ade4fd0"
   }
 ]
