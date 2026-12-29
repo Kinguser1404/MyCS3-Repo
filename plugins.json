@@ -9,7 +9,7 @@
       "Custom"
     ],
     "description": "ExtraFlix v7 \u2014 Remote dead-host blocklist (domains.json), Speed Pack (5-min cache, parallel amap, 4s Pixeldrain timeout, FSL/R2 priority), HubCloud /box/ & play4u.",
-    "fileSize": 62095,
+    "fileSize": 62098,
     "repositoryUrl": "https://github.com/Kinguser1404/MyCS3-Repo",
     "language": "en",
     "tvTypes": [
@@ -19,7 +19,7 @@
     ],
     "iconUrl": "https://e16.extraflix.mobi/wp-content/uploads/2024/01/favicon.png",
     "apiVersion": 1,
-    "fileHash": "sha256-4a47519934493a870005f55d9d488a06ab3f5fdd9a50426262df9a968c3f1805"
+    "fileHash": "sha256-76eaf0a78e14b28f4b6a88f12f7b36a2c1b4143b00e61e7ec1702204dd99cd5d"
   },
   {
     "url": "https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/MoviesHuntFix.cs3",
@@ -32,7 +32,7 @@
       "CustomFix"
     ],
     "description": "MoviesHunt Fix v8 \u2014 Remote dead-host blocklist (domains.json), Speed Pack (5-min cache, parallel amap, 4s Pixeldrain timeout, FSL/R2 priority), HubCloud /box/ & play4u.",
-    "fileSize": 59143,
+    "fileSize": 59152,
     "repositoryUrl": "https://github.com/Kinguser1404/MyCS3-Repo",
     "language": "en",
     "tvTypes": [
@@ -42,7 +42,7 @@
     ],
     "iconUrl": "https://movieshunt.cam/wp-content/uploads/2024/11/favicon-icon.png",
     "apiVersion": 1,
-    "fileHash": "sha256-610d94f084e85a1a6bf284429d227ad9dadbbcaab30c9fea6b370917253e1a26"
+    "fileHash": "sha256-ebff0b5f44e682b9fc3c8da0f4a70c04c7358b44dfca7af913a2f42216c42a51"
   },
   {
     "url": "https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/Movies4u.cs3",
@@ -54,7 +54,7 @@
       "Custom"
     ],
     "description": "Movies4u v5 \u2014 Remote dead-host blocklist (domains.json), Speed Pack (5-min cache, 4s Pixeldrain timeout, FSL/R2 priority), 30s retry, range-pack fix, fastdl.beer, HDR/HEVC/4K/Tamil.",
-    "fileSize": 53177,
+    "fileSize": 53185,
     "repositoryUrl": "https://github.com/Kinguser1404/MyCS3-Repo",
     "language": "en",
     "tvTypes": [
@@ -64,7 +64,7 @@
     ],
     "iconUrl": "https://movies4u.fan/wp-content/uploads/2025/09/cropped-faviconV2-300x300.png",
     "apiVersion": 1,
-    "fileHash": "sha256-a90407ce578f23d82ed0f9911398f1cd322de728226e799ca6f4521714447099"
+    "fileHash": "sha256-9f44fec196b23d1271452c18fa6c505bffa710d7a2386ee79720d1f8ae23a981"
   },
   {
     "url": "https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/MirrorPlayer.cs3",
@@ -76,7 +76,7 @@
       "Custom"
     ],
     "description": "Mirror Player v5 \u2014 Rich playlist.json posters/plot/year, 4K/HEVC/audio/size episode labels, total pack size summary, remote dead-host blocklist, Speed Pack, HubCloud packs, Pixeldrain /l/ lists, GDFlix, fastdl.beer.",
-    "fileSize": 48731,
+    "fileSize": 48728,
     "repositoryUrl": "https://github.com/Kinguser1404/MyCS3-Repo",
     "language": "en",
     "tvTypes": [
@@ -85,7 +85,7 @@
     ],
     "iconUrl": "https://hubcloud.mov/favicon.ico",
     "apiVersion": 1,
-    "fileHash": "sha256-aaeeabbd525b1eafe720a0c896b99d23c5ac093805164cd83d9e2ec27ceee468"
+    "fileHash": "sha256-e50c5285c58bc3ea7f5519f42b3fa1964970cdec3723da1c9843ac6e6bced38c"
   },
   {
     "url": "https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/Flicx.cs3",
@@ -97,7 +97,7 @@
       "Custom"
     ],
     "description": "Flicx v2 (fli.cx) \u2014 Fixes 403/Retry connection (browser UA + Accept-Language headers, 30s timeout + auto retry), 2.9M titles (Tamil, Malayalam, Telugu, Hindi, 4K HLS, VTT subs).",
-    "fileSize": 30030,
+    "fileSize": 30038,
     "repositoryUrl": "https://github.com/Kinguser1404/MyCS3-Repo",
     "language": "en",
     "tvTypes": [
@@ -107,6 +107,6 @@
     ],
     "iconUrl": "https://fli.cx/favicon.png",
     "apiVersion": 1,
-    "fileHash": "sha256-744f51b0de441cc974739f78a3e0136895cc085ac81926c850671d301a11bc2a"
+    "fileHash": "sha256-9eef523e19a79139fd89d334ed54eb1ab15f439b1728de52a1359063f7a57a01"
   }
 ]
