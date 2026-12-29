@@ -9,7 +9,7 @@
       "Custom"
     ],
     "description": "ExtraFlix v7 \u2014 Remote dead-host blocklist (domains.json), Speed Pack (5-min cache, parallel amap, 4s Pixeldrain timeout, FSL/R2 priority), HubCloud /box/ & play4u.",
-    "fileSize": 62098,
+    "fileSize": 62085,
     "repositoryUrl": "https://github.com/Kinguser1404/MyCS3-Repo",
     "language": "en",
     "tvTypes": [
@@ -19,7 +19,7 @@
     ],
     "iconUrl": "https://e16.extraflix.mobi/wp-content/uploads/2024/01/favicon.png",
     "apiVersion": 1,
-    "fileHash": "sha256-c389f75af44d56e4fcabefd00da210ad42aa035770da209d75d899f0c3933cda"
+    "fileHash": "sha256-61b0fe0b54b78a8164ba2693943bad203fc3f8806c6b7c1e68309d253e92055a"
   },
   {
     "url": "https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/MoviesHuntFix.cs3",
@@ -32,7 +32,7 @@
       "CustomFix"
     ],
     "description": "MoviesHunt Fix v8 \u2014 Remote dead-host blocklist (domains.json), Speed Pack (5-min cache, parallel amap, 4s Pixeldrain timeout, FSL/R2 priority), HubCloud /box/ & play4u.",
-    "fileSize": 59150,
+    "fileSize": 59154,
     "repositoryUrl": "https://github.com/Kinguser1404/MyCS3-Repo",
     "language": "en",
     "tvTypes": [
@@ -42,7 +42,7 @@
     ],
     "iconUrl": "https://movieshunt.cam/wp-content/uploads/2024/11/favicon-icon.png",
     "apiVersion": 1,
-    "fileHash": "sha256-9f808d73c80c9cb05ef337fcc37b04e1c913092cf1965eb944aeba658d01addf"
+    "fileHash": "sha256-968c7ccd504e2144e0b6d2bbe7e9ee6dacb111f54ec4806a21bbe5a84e825ce2"
   },
   {
     "url": "https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/Movies4u.cs3",
@@ -54,7 +54,7 @@
       "Custom"
     ],
     "description": "Movies4u v5 \u2014 Remote dead-host blocklist (domains.json), Speed Pack (5-min cache, 4s Pixeldrain timeout, FSL/R2 priority), 30s retry, range-pack fix, fastdl.beer, HDR/HEVC/4K/Tamil.",
-    "fileSize": 53174,
+    "fileSize": 53182,
     "repositoryUrl": "https://github.com/Kinguser1404/MyCS3-Repo",
     "language": "en",
     "tvTypes": [
@@ -64,7 +64,7 @@
     ],
     "iconUrl": "https://movies4u.fan/wp-content/uploads/2025/09/cropped-faviconV2-300x300.png",
     "apiVersion": 1,
-    "fileHash": "sha256-0142c640e8409a76246a6ac4eb118cf6f899ab1f307edb985be253de2432ea62"
+    "fileHash": "sha256-1aa0a0c66822c667665d0425f4004ae72e315408c2a2c22a3ca5f3ac29972e04"
   },
   {
     "url": "https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/MirrorPlayer.cs3",
@@ -76,7 +76,7 @@
       "Custom"
     ],
     "description": "Mirror Player v4 \u2014 Remote dead-host blocklist (domains.json), Speed Pack (5-min playlist cache, 4s Pixeldrain timeout, FSL/R2 priority), HubCloud packs, Pixeldrain /l/ lists, fastdl.beer.",
-    "fileSize": 44394,
+    "fileSize": 44391,
     "repositoryUrl": "https://github.com/Kinguser1404/MyCS3-Repo",
     "language": "en",
     "tvTypes": [
@@ -85,6 +85,6 @@
     ],
     "iconUrl": "https://hubcloud.mov/favicon.ico",
     "apiVersion": 1,
-    "fileHash": "sha256-53179f8d05679107618f96bbc7e3acc0d8aef5b5a071d9be85a02ac6522b2d11"
+    "fileHash": "sha256-13357df86c3a9535bb78fcf340fccbfd3aa94b879fceb9a081d3aa5808f0090d"
   }
 ]
