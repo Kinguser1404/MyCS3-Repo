@@ -42,6 +42,21 @@ class Movies4u : MainAPI() {
         private const val DOMAINS_JSON_URL =
             "https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/domains.json"
 
+        private const val CACHE_TTL_MS = 5 * 60 * 1000L
+        private val docCache = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, Document>>()
+
+        private fun streamPriority(link: ExtractorLink): Int {
+            val n = link.name.lowercase()
+            return when {
+                n.contains("fslv2") -> 0
+                n.contains("[fsl]") -> 1
+                n.contains("[direct]") || n.contains("fastdl") -> 2
+                n.contains("fast cloud") -> 3
+                n.contains("pixeldrain") -> 5
+                else -> 6
+            }
+        }
+
         @Volatile
         private var resolvedBaseUrl: String? = null
 
@@ -145,14 +160,26 @@ class Movies4u : MainAPI() {
     }
 
     private suspend fun fetchDocWithRetry(url: String, referer: String? = null): Document {
+        val cacheable = url.contains("mdrive.", ignoreCase = true)
+        if (cacheable) {
+            val cached = docCache[url]
+            if (cached != null && System.currentTimeMillis() - cached.first < CACHE_TTL_MS) {
+                return cached.second
+            }
+        }
         var lastError: Throwable? = null
         for (attempt in 1..2) {
             try {
-                return if (referer != null) {
+                val doc = if (referer != null) {
                     app.get(url, referer = referer, timeout = 30).document
                 } else {
                     app.get(url, timeout = 30).document
                 }
+                if (cacheable) {
+                    if (docCache.size > 40) docCache.clear()
+                    docCache[url] = System.currentTimeMillis() to doc
+                }
+                return doc
             } catch (e: Throwable) {
                 lastError = e
             }
@@ -466,6 +493,8 @@ class Movies4u : MainAPI() {
         if (entries.isEmpty()) return false
 
         val emitted = Collections.synchronizedSet(mutableSetOf<String>())
+        val collected = Collections.synchronizedList(mutableListOf<ExtractorLink>())
+        val collector: (ExtractorLink) -> Unit = { collected.add(it) }
 
         entries.distinctBy { it.first }.amap { (entryUrl, entryLabel) ->
             val lower = entryUrl.lowercase()
@@ -496,7 +525,7 @@ class Movies4u : MainAPI() {
                     }
                     mirrors.distinctBy { it.first }.amap { (mUrl, mLbl) ->
                         try {
-                            resolveMovies4uMirror(mUrl, mLbl, entryUrl, subtitleCallback, callback, emitted)
+                            resolveMovies4uMirror(mUrl, mLbl, entryUrl, subtitleCallback, collector, emitted)
                         } catch (_: Throwable) {
                         }
                     }
@@ -504,12 +533,14 @@ class Movies4u : MainAPI() {
                 }
             } else {
                 try {
-                    resolveMovies4uMirror(entryUrl, entryLabel, "$base/", subtitleCallback, callback, emitted)
+                    resolveMovies4uMirror(entryUrl, entryLabel, "$base/", subtitleCallback, collector, emitted)
                 } catch (_: Throwable) {
                 }
             }
         }
 
-        return emitted.isNotEmpty()
+        collected.sortedWith(compareBy({ streamPriority(it) }, { -it.quality }))
+            .forEach { callback.invoke(it) }
+        return collected.isNotEmpty()
     }
 }

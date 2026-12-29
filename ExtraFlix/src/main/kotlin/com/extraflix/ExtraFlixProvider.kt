@@ -26,6 +26,37 @@ class ExtraFlixProvider : MainAPI() {
         private const val DOMAINS_JSON_URL =
             "https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/domains.json"
 
+        private const val CACHE_TTL_MS = 5 * 60 * 1000L
+        private val docCache = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, Document>>()
+
+        private fun cachePut(url: String, doc: Document) {
+            if (docCache.size > 40) docCache.clear()
+            docCache[url] = System.currentTimeMillis() to doc
+        }
+
+        private suspend fun fetchCachedDoc(url: String, referer: String): Document {
+            val now = System.currentTimeMillis()
+            val cached = docCache[url]
+            if (cached != null && now - cached.first < CACHE_TTL_MS) return cached.second
+            val doc = app.get(url, referer = referer, timeout = 20).document
+            cachePut(url, doc)
+            return doc
+        }
+
+        private fun streamPriority(link: ExtractorLink): Int {
+            val n = link.name.lowercase()
+            return when {
+                n.contains("fslv2") -> 0
+                n.contains("[fsl]") -> 1
+                n.contains("play4u") || n.contains("[direct]") -> 2
+                n.contains("10gbps") || n.contains("fast cloud") -> 3
+                n.contains("cloud") -> 4
+                n.contains("buzz") -> 5
+                n.contains("pixeldrain") -> 6
+                else -> 7
+            }
+        }
+
         @Volatile
         private var resolvedBaseUrl: String? = null
 
@@ -381,7 +412,7 @@ class ExtraFlixProvider : MainAPI() {
 
     private suspend fun expandLinksHubArchive(url: String, referer: String): List<String> {
         return try {
-            val doc = app.get(url, referer = referer).document
+            val doc = fetchCachedDoc(url, referer)
             doc.select("div.entry-content a.fasc-button[href], a[href*=links.linkshub]")
                 .map { it.attr("href").trim() }
                 .filter { it.startsWith("http") }
@@ -393,14 +424,13 @@ class ExtraFlixProvider : MainAPI() {
 
     private suspend fun expandLinksHubView(url: String, referer: String): List<String> {
         return try {
-            val doc = app.get(url, referer = referer).document
+            val doc = fetchCachedDoc(url, referer)
             val container = doc.selectFirst("section.content-wrapper") ?: doc
             container.select("a[href]")
                 .map { it.attr("href").trim() }
                 .filter { href ->
                     if (!href.startsWith("http")) return@filter false
                     val lower = href.lowercase()
-                    // Skip save pages, Telegram, and drivehub (requires interactive human verification)
                     !lower.contains("/save/") &&
                         !lower.contains("t.me/") &&
                         !lower.contains("telegram") &&
@@ -434,10 +464,10 @@ class ExtraFlixProvider : MainAPI() {
             rawUrls.add(data.trim())
         }
 
-        val viewUrls = linkedSetOf<String>()
-        val finalLinks = linkedSetOf<String>()
+        val viewUrls = java.util.Collections.synchronizedSet(linkedSetOf<String>())
+        val finalLinks = java.util.Collections.synchronizedSet(linkedSetOf<String>())
 
-        for (u in rawUrls) {
+        rawUrls.amap { u ->
             when {
                 u.contains("linkshub", true) && u.contains("/archives/", true) -> {
                     viewUrls.addAll(expandLinksHubArchive(u, referer))
@@ -449,18 +479,24 @@ class ExtraFlixProvider : MainAPI() {
             }
         }
 
-        for (viewUrl in viewUrls) {
+        viewUrls.toList().amap { viewUrl ->
             finalLinks.addAll(expandLinksHubView(viewUrl, referer))
         }
 
         if (finalLinks.isEmpty()) return false
 
-        for (link in finalLinks) {
+        val collected = java.util.Collections.synchronizedList(mutableListOf<ExtractorLink>())
+        val collector: (ExtractorLink) -> Unit = { collected.add(it) }
+
+        finalLinks.toList().amap { link ->
             try {
-                resolveExtraFlixMirror(link, referer, subtitleCallback, callback)
+                resolveExtraFlixMirror(link, referer, subtitleCallback, collector)
             } catch (_: Throwable) {
             }
         }
-        return true
+
+        collected.sortedWith(compareBy({ streamPriority(it) }, { -it.quality }))
+            .forEach { callback.invoke(it) }
+        return collected.isNotEmpty()
     }
 }

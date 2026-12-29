@@ -40,6 +40,37 @@ class MoviesHuntFixProvider : MainAPI() {
             RegexOption.IGNORE_CASE
         )
 
+        private const val CACHE_TTL_MS = 5 * 60 * 1000L
+        private val docCache = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, Document>>()
+
+        private fun cachePut(url: String, doc: Document) {
+            if (docCache.size > 40) docCache.clear()
+            docCache[url] = System.currentTimeMillis() to doc
+        }
+
+        private suspend fun fetchCachedDoc(url: String, referer: String): Document {
+            val now = System.currentTimeMillis()
+            val cached = docCache[url]
+            if (cached != null && now - cached.first < CACHE_TTL_MS) return cached.second
+            val doc = app.get(url, referer = referer, timeout = 20).document
+            cachePut(url, doc)
+            return doc
+        }
+
+        private fun streamPriority(link: ExtractorLink): Int {
+            val n = link.name.lowercase()
+            return when {
+                n.contains("fslv2") -> 0
+                n.contains("[fsl]") -> 1
+                n.contains("play4u") || n.contains("[direct]") -> 2
+                n.contains("10gbps") || n.contains("fast cloud") -> 3
+                n.contains("cloud") -> 4
+                n.contains("buzz") -> 5
+                n.contains("pixeldrain") -> 6
+                else -> 7
+            }
+        }
+
         @Volatile
         private var resolvedBaseUrl: String? = null
 
@@ -331,13 +362,17 @@ class MoviesHuntFixProvider : MainAPI() {
             val discoveredEpisodes = sortedSetOf<Int>()
             val epToUrls = mutableMapOf<Int, MutableSet<String>>()
 
-            for (pageUrl in singlePages) {
+            val fetchedSingleDocs = singlePages.amap { pageUrl ->
                 val pageDoc = try {
-                    app.get(pageUrl, referer = targetUrl).document
+                    fetchCachedDoc(pageUrl, targetUrl)
                 } catch (_: Throwable) {
                     null
-                } ?: continue
+                }
+                pageUrl to pageDoc
+            }
 
+            for ((pageUrl, pageDoc) in fetchedSingleDocs) {
+                if (pageDoc == null) continue
                 val pairs = pageDoc.select("div.download-links-div")
                     .flatMap { extractHeadingLinkPairs(it) }
                 for ((h, _) in pairs) {
@@ -402,7 +437,7 @@ class MoviesHuntFixProvider : MainAPI() {
         subtitleCallback: (SubtitleFile) -> Unit,
         callback: (ExtractorLink) -> Unit
     ): Boolean {
-        val extractedLinks = linkedSetOf<String>()
+        val extractedLinks = java.util.Collections.synchronizedSet(linkedSetOf<String>())
         var referer = mainUrl
 
         if (data.trim().startsWith("{")) {
@@ -415,12 +450,12 @@ class MoviesHuntFixProvider : MainAPI() {
                 urlsArr.optString(it).takeIf(String::isNotBlank)
             }
 
-            for (pageUrl in urls) {
+            urls.amap { pageUrl ->
                 try {
                     if (!pageUrl.contains("abhilinks", ignoreCase = true)) {
                         extractedLinks.add(pageUrl)
                     } else {
-                        val doc = app.get(pageUrl, referer = referer).document
+                        val doc = fetchCachedDoc(pageUrl, referer)
                         val pairs = doc.select("div.download-links-div")
                             .flatMap { extractHeadingLinkPairs(it) }
                         var matched = false
@@ -452,7 +487,7 @@ class MoviesHuntFixProvider : MainAPI() {
             }
         } else if (data.startsWith("http")) {
             if (data.contains("abhilinks", ignoreCase = true)) {
-                val doc = app.get(data, referer = mainUrl).document
+                val doc = fetchCachedDoc(data, mainUrl)
                 for (a in doc.select("div.downloads-btns-div a.btn[href], div.downloads-btns-div a[href]")) {
                     val href = a.attr("href").trim()
                     if (isUsefulHostLink(href)) extractedLinks.add(href)
@@ -464,12 +499,18 @@ class MoviesHuntFixProvider : MainAPI() {
 
         if (extractedLinks.isEmpty()) return false
 
-        for (link in extractedLinks) {
+        val collected = java.util.Collections.synchronizedList(mutableListOf<ExtractorLink>())
+        val collector: (ExtractorLink) -> Unit = { collected.add(it) }
+
+        extractedLinks.toList().amap { link ->
             try {
-                resolveMoviesHuntMirror(link, referer, subtitleCallback, callback)
+                resolveMoviesHuntMirror(link, referer, subtitleCallback, collector)
             } catch (_: Throwable) {
             }
         }
-        return true
+
+        collected.sortedWith(compareBy({ streamPriority(it) }, { -it.quality }))
+            .forEach { callback.invoke(it) }
+        return collected.isNotEmpty()
     }
 }

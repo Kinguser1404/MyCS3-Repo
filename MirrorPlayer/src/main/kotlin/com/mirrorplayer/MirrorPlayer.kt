@@ -45,6 +45,22 @@ class MirrorPlayer : MainAPI() {
             "https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/playlist.json"
         private const val FALLBACK_SAMPLE_URL =
             "https://hubcloud.mov/video/packs/p2i3h3o9mnzzy1h"
+        private const val PLAYLIST_CACHE_TTL_MS = 5 * 60 * 1000L
+
+        @Volatile
+        private var cachedPlaylist: Pair<Long, List<SearchResponse>>? = null
+
+        private fun streamPriority(link: ExtractorLink): Int {
+            val n = link.name.lowercase()
+            return when {
+                n.contains("fslv2") -> 0
+                n.contains("[fsl]") -> 1
+                n.contains("[direct]") -> 2
+                n.contains("fast cloud") -> 3
+                n.contains("pixeldrain") -> 5
+                else -> 6
+            }
+        }
     }
 
     private val varUrlRegex = Regex("""var\s+url\s*=\s*['"]([^'"]+)['"]""")
@@ -196,7 +212,7 @@ class MirrorPlayer : MainAPI() {
         val id = clean.substringAfter("/u/").substringBefore("?").substringBefore("/").trim()
         if (id.isEmpty()) return null
         return try {
-            val infoRes = app.get("$base/api/file/$id/info", timeout = 8)
+            val infoRes = app.get("$base/api/file/$id/info", timeout = 4)
             if (infoRes.code == 404 || infoRes.text.contains("not_found", true)) null
             else "$base/api/file/$id?download"
         } catch (_: Throwable) {
@@ -207,9 +223,15 @@ class MirrorPlayer : MainAPI() {
     override suspend fun getMainPage(page: Int, request: MainPageRequest): HomePageResponse {
         if (page > 1) return newHomePageResponse(request.name, emptyList(), false)
 
+        val now = System.currentTimeMillis()
+        val cached = cachedPlaylist
+        if (cached != null && now - cached.first < PLAYLIST_CACHE_TTL_MS && cached.second.isNotEmpty()) {
+            return newHomePageResponse(request.name, cached.second, false)
+        }
+
         val items = mutableListOf<SearchResponse>()
         try {
-            val raw = app.get(PLAYLIST_JSON_URL, timeout = 8).text
+            val raw = app.get(PLAYLIST_JSON_URL, timeout = 6).text
             val arr = JSONArray(raw)
             for (i in 0 until arr.length()) {
                 val obj = arr.optJSONObject(i) ?: continue
@@ -228,6 +250,9 @@ class MirrorPlayer : MainAPI() {
                         this.posterUrl = poster
                     }
                 )
+            }
+            if (items.isNotEmpty()) {
+                cachedPlaylist = now to items.toList()
             }
         } catch (_: Throwable) {
         }
@@ -707,16 +732,18 @@ class MirrorPlayer : MainAPI() {
         if (!url.startsWith("http")) return false
         val lower = url.lowercase()
         val emitted = Collections.synchronizedSet(mutableSetOf<String>())
+        val collected = Collections.synchronizedList(mutableListOf<ExtractorLink>())
+        val collector: (ExtractorLink) -> Unit = { collected.add(it) }
 
         when {
-            lower.contains("hubdrive.") -> resolveHubDrive(url, subtitleCallback, callback, emitted)
-            lower.contains("hubcloud.") -> resolveHubCloud(url, subtitleCallback, callback, emitted)
-            lower.contains("gdflix.") || lower.contains("gdlink.") -> resolveGDFlix(url, subtitleCallback, callback, emitted)
-            lower.contains("fastdl.") -> resolveFastDl(url, callback, emitted)
+            lower.contains("hubdrive.") -> resolveHubDrive(url, subtitleCallback, collector, emitted)
+            lower.contains("hubcloud.") -> resolveHubCloud(url, subtitleCallback, collector, emitted)
+            lower.contains("gdflix.") || lower.contains("gdlink.") -> resolveGDFlix(url, subtitleCallback, collector, emitted)
+            lower.contains("fastdl.") -> resolveFastDl(url, collector, emitted)
             lower.contains("pixeldrain.") -> {
                 val valid = resolveValidPixeldrainUrl(url)
                 if (!valid.isNullOrBlank() && emitted.add(dedupeKey(valid))) {
-                    callback.invoke(
+                    collector.invoke(
                         newExtractorLink(
                             source = name,
                             name = "PixelDrain${extractTags(url)} [Direct]",
@@ -730,8 +757,7 @@ class MirrorPlayer : MainAPI() {
             }
             lower.contains("gofile.io") -> {
                 try {
-                    loadExtractor(url, null, subtitleCallback, callback)
-                    return true
+                    loadExtractor(url, null, subtitleCallback, collector)
                 } catch (_: Throwable) {
                 }
             }
@@ -740,7 +766,7 @@ class MirrorPlayer : MainAPI() {
                 if (path.endsWith(".mkv") || path.endsWith(".mp4") || path.endsWith(".webm") || path.endsWith(".m3u8")) {
                     if (emitted.add(dedupeKey(url))) {
                         val isHls = path.endsWith(".m3u8")
-                        callback.invoke(
+                        collector.invoke(
                             newExtractorLink(
                                 source = name,
                                 name = "Direct Stream${extractTags(url)}",
@@ -753,14 +779,15 @@ class MirrorPlayer : MainAPI() {
                     }
                 } else {
                     try {
-                        loadExtractor(url, null, subtitleCallback, callback)
-                        return true
+                        loadExtractor(url, null, subtitleCallback, collector)
                     } catch (_: Throwable) {
                     }
                 }
             }
         }
 
-        return emitted.isNotEmpty()
+        collected.sortedWith(compareBy({ streamPriority(it) }, { -it.quality }))
+            .forEach { callback.invoke(it) }
+        return collected.isNotEmpty()
     }
 }

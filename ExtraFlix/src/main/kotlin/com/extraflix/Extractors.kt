@@ -66,7 +66,7 @@ private suspend fun resolveValidPixeldrainUrl(rawUrl: String): String? {
     val id = clean.substringAfter("/u/").substringBefore("?").substringBefore("/").trim()
     if (id.isEmpty()) return null
     return try {
-        val infoRes = app.get("$base/api/file/$id/info", timeout = 8)
+        val infoRes = app.get("$base/api/file/$id/info", timeout = 4)
         if (infoRes.code == 404 || infoRes.text.contains("not_found", true)) null
         else "$base/api/file/$id?download"
     } catch (_: Throwable) {

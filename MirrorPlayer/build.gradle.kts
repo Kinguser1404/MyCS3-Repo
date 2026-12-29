@@ -1,7 +1,7 @@
-version = 2
+version = 3
 
 cloudstream {
-    description = "Mirror Player v2 — Dynamic GitHub playlist.json Home watchlist, HubCloud (/video/packs/, /video/, /drive/, /box/), Pixeldrain /l/ lists & live /u/ check, GDFlix, HubDrive, fastdl.beer, and direct MKV/MP4 URLs."
+    description = "Mirror Player v3 — Speed Pack (5-min playlist cache, 4s Pixeldrain timeout, FSL/R2 priority sorting), dynamic playlist.json, HubCloud packs, Pixeldrain /l/ lists, GDFlix, fastdl.beer."
     authors = listOf("Custom")
     status = 1
     tvTypes = listOf("Movie", "TvSeries")

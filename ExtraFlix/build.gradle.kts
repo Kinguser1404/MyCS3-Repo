@@ -1,11 +1,11 @@
-version = 5
+version = 6
 
 android {
     namespace = "com.extraflix"
 }
 
 cloudstream {
-    description = "ExtraFlix v5 — Auto domain updater (domains.json), HubCloud /box/ & play4u direct R2 support, Pixeldrain /api/file/ + 404 skip, Untouched HQ/4K Multi-Audio, Tamil category."
+    description = "ExtraFlix v6 — Speed Pack (5-min cache, parallel amap loading, 4s Pixeldrain timeout, FSL/R2 priority sorting), auto domain updater, HubCloud /box/ & play4u direct R2."
     authors = listOf("Custom")
     status = 1
     tvTypes = listOf("Movie", "TvSeries", "Anime")

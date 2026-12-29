@@ -1,11 +1,11 @@
-version = 6
+version = 7
 
 android {
     namespace = "com.huntfix"
 }
 
 cloudstream {
-    description = "MoviesHunt Fix v6 — Auto domain updater (domains.json), HubCloud /box/ & play4u direct R2 support, live Pixeldrain /info 404 skip, isolated extractors, lookup.php JSON search."
+    description = "MoviesHunt Fix v7 — Speed Pack (5-min AbhiLinks cache, parallel amap load & loadLinks, 4s Pixeldrain timeout, FSL/R2 priority sorting), auto domain updater, HubCloud /box/ & play4u."
     authors = listOf("Faisal", "CustomFix")
     status = 1
     tvTypes = listOf("Movie", "TvSeries", "Anime")
