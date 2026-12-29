@@ -207,7 +207,20 @@ open class HubCloud : ExtractorApi() {
         val firstHtml = firstRes.text
         val firstDoc = firstRes.document
 
+        var boxHref: String? = null
+        if (url.contains("/box/", ignoreCase = true)) {
+            for (a in firstDoc.select("a[href]")) {
+                val txt = a.text().trim()
+                val href = a.attr("href").trim()
+                if (txt.contains("Generate Direct Download", true) || href.contains("?t=")) {
+                    boxHref = href
+                    break
+                }
+            }
+        }
+
         val nextUrl = when {
+            boxHref != null -> boxHref
             url.contains("/video/", ignoreCase = true) -> {
                 firstDoc.selectFirst("div.vd > center > a")?.attr("href")?.trim()
                     ?: varUrlRegex.find(firstHtml)?.groupValues?.getOrNull(1)
@@ -344,6 +357,31 @@ open class HubCloud : ExtractorApi() {
                         }
                     } catch (_: Throwable) {
                         loadExtractor(link, nextUrl, subtitleCallback, callback)
+                    }
+                }
+                text.contains("Watch Online", true) && link.contains("play4u/index.html?u=", true) -> {
+                    val enc = link.substringAfter("?u=").substringBefore("&")
+                    var padded = enc.trim().replace('-', '+').replace('_', '/')
+                    val rem = padded.length % 4
+                    if (rem != 0) padded += "=".repeat(4 - rem)
+                    val decoded = try {
+                        base64Decode(padded)
+                    } catch (_: Throwable) {
+                        null
+                    }
+                    if (!decoded.isNullOrBlank() && decoded.startsWith("http") &&
+                        !isActualZipUrl(decoded) && emitted.add(urlDedupeKey(decoded))
+                    ) {
+                        callback.invoke(
+                            newExtractorLink(
+                                source = name,
+                                name = "ExtraFlix$metaTag [Play4u Direct]$labelSuffix",
+                                url = decoded,
+                                type = ExtractorLinkType.VIDEO
+                            ) {
+                                this.quality = quality
+                            }
+                        )
                     }
                 }
                 text.contains("Gofile", true) || link.contains("gofile", true) -> {

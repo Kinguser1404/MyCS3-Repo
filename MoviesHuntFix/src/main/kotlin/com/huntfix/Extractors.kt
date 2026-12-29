@@ -40,6 +40,32 @@ private fun resolveHref(raw: String, base: String): String {
     }
 }
 
+private fun decodeBase64Safe(raw: String): String? {
+    var padded = raw.trim().replace('-', '+').replace('_', '/')
+    val rem = padded.length % 4
+    if (rem != 0) padded += "=".repeat(4 - rem)
+    return try {
+        base64Decode(padded)
+    } catch (_: Throwable) {
+        null
+    }
+}
+
+private suspend fun resolveValidPixeldrainUrl(rawUrl: String): String? {
+    val clean = rawUrl.trim()
+    if (!clean.contains("/u/", ignoreCase = true)) return clean
+    val base = extractBaseUrl(clean)
+    val id = clean.substringAfter("/u/").substringBefore("?").substringBefore("/").trim()
+    if (id.isEmpty()) return null
+    return try {
+        val infoRes = app.get("$base/api/file/$id/info", timeout = 8)
+        if (infoRes.code == 404 || infoRes.text.contains("not_found", true)) null
+        else "$base/api/file/$id?download"
+    } catch (_: Throwable) {
+        null
+    }
+}
+
 private val internalHubCloud = HubCloud()
 private val internalGDFlix = GDFlix()
 
@@ -124,7 +150,20 @@ open class HubCloud : ExtractorApi() {
         val firstHtml = firstRes.text
         val firstDoc = firstRes.document
 
+        var boxHref: String? = null
+        if (url.contains("/box/", ignoreCase = true)) {
+            for (a in firstDoc.select("a[href]")) {
+                val txt = a.text().trim()
+                val href = a.attr("href").trim()
+                if (txt.contains("Generate Direct Download", true) || href.contains("?t=")) {
+                    boxHref = href
+                    break
+                }
+            }
+        }
+
         val nextUrl = when {
+            boxHref != null -> boxHref
             url.contains("/video/", ignoreCase = true) -> {
                 firstDoc.selectFirst("div.vd > center > a")?.attr("href")?.trim()
                     ?: varUrlRegex.find(firstHtml)?.groupValues?.getOrNull(1)
@@ -206,12 +245,13 @@ open class HubCloud : ExtractorApi() {
                 }
                 text.contains("pixeldra", true) || link.contains("pixeldra", true) -> {
                     val pxl = pxlRegex.find(firstHtml)?.groupValues?.getOrNull(1) ?: link
-                    if (emitted.add(pxl)) {
+                    val finalPxl = resolveValidPixeldrainUrl(pxl) ?: continue
+                    if (emitted.add(finalPxl)) {
                         callback.invoke(
                             newExtractorLink(
                                 source = name,
                                 name = "MoviesHunt Fix [Pixeldrain]$labelSuffix",
-                                url = pxl,
+                                url = finalPxl,
                                 type = ExtractorLinkType.VIDEO
                             ) {
                                 this.quality = quality
@@ -262,6 +302,25 @@ open class HubCloud : ExtractorApi() {
                         }
                     } catch (_: Throwable) {
                         loadExtractor(link, nextUrl, subtitleCallback, callback)
+                    }
+                }
+                text.contains("Watch Online", true) && link.contains("play4u/index.html?u=", true) -> {
+                    val enc = link.substringAfter("?u=").substringBefore("&")
+                    val decoded = decodeBase64Safe(enc)
+                    if (!decoded.isNullOrBlank() && decoded.startsWith("http") &&
+                        !decoded.substringBefore("?").lowercase().endsWith(".zip") &&
+                        emitted.add(decoded)
+                    ) {
+                        callback.invoke(
+                            newExtractorLink(
+                                source = name,
+                                name = "MoviesHunt Fix [Play4u Direct]$labelSuffix",
+                                url = decoded,
+                                type = ExtractorLinkType.VIDEO
+                            ) {
+                                this.quality = quality
+                            }
+                        )
                     }
                 }
                 text.contains("Gofile", true) || link.contains("gofile", true) -> {
@@ -410,12 +469,7 @@ open class GDFlix : ExtractorApi() {
                     }
                 }
                 text.contains("Pixeldrain", true) || link.contains("pixeldrain", true) -> {
-                    val pdUrl = if (link.contains("/u/")) {
-                        val id = link.substringAfter("/u/").substringBefore("?")
-                        "${extractBaseUrl(link)}/api/file/$id?download"
-                    } else {
-                        link
-                    }
+                    val pdUrl = resolveValidPixeldrainUrl(link) ?: continue
                     if (emitted.add(pdUrl)) {
                         callback.invoke(
                             newExtractorLink(

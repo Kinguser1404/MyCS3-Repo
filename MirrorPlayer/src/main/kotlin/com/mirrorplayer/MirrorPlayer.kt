@@ -21,8 +21,11 @@ import com.lagradost.cloudstream3.utils.ExtractorLinkType
 import com.lagradost.cloudstream3.utils.Qualities
 import com.lagradost.cloudstream3.utils.loadExtractor
 import com.lagradost.cloudstream3.utils.newExtractorLink
+import com.lagradost.cloudstream3.amap
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URI
+import java.util.Collections
 import java.util.Locale
 
 class MirrorPlayer : MainAPI() {
@@ -34,10 +37,18 @@ class MirrorPlayer : MainAPI() {
     override val supportedTypes = setOf(TvType.Movie, TvType.TvSeries)
 
     override val mainPage = mainPageOf(
-        "guide" to "Paste Link in Search (Sample Pack)"
+        "playlist" to "My Saved Playlist"
     )
 
+    companion object {
+        private const val PLAYLIST_JSON_URL =
+            "https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/playlist.json"
+        private const val FALLBACK_SAMPLE_URL =
+            "https://hubcloud.mov/video/packs/p2i3h3o9mnzzy1h"
+    }
+
     private val varUrlRegex = Regex("""var\s+url\s*=\s*['"]([^'"]+)['"]""")
+    private val reurlRegex = Regex("""var\s+reurl\s*=\s*['"]([^'"]+)['"]""")
     private val doubleAtobRegex = Regex(
         """var\s+url\s*=\s*atob\s*\(\s*atob\s*\(\s*['"]([^'"]+)['"]\s*\)\s*\)"""
     )
@@ -117,11 +128,18 @@ class MirrorPlayer : MainAPI() {
         val parts = mutableListOf<String>()
         when {
             text.contains("2160p", true) || text.contains("4K", true) -> parts.add("4K")
+            Regex("""\bHQ[.\s_-]*1080p\b|\b1080p\s*HQ\b""", RegexOption.IGNORE_CASE).containsMatchIn(text) -> parts.add("HQ 1080p")
             text.contains("1080p", true) -> parts.add("1080p")
             text.contains("720p", true) -> parts.add("720p")
             text.contains("480p", true) -> parts.add("480p")
         }
         val lower = text.lowercase()
+        if (lower.contains("hdr") || lower.contains("dolby vision") || Regex("""\bdv\b""").containsMatchIn(lower)) {
+            parts.add("HDR")
+        }
+        if (lower.contains("hevc") || lower.contains("h265") || lower.contains("h.265") || lower.contains("x265")) {
+            parts.add("HEVC")
+        }
         when {
             lower.contains("multi") -> parts.add("MULTi")
             lower.contains("tamil") || Regex("""\btam\b""").containsMatchIn(lower) -> parts.add("TAM")
@@ -133,22 +151,20 @@ class MirrorPlayer : MainAPI() {
     }
 
     private fun cleanSeriesTitle(fileName: String): String {
-        val beforeSe = fileName.substringBefore(seRegex.find(fileName)?.value ?: "")
-            .replace('.', ' ')
-            .replace('_', ' ')
-            .trim()
-        return if (beforeSe.isNotBlank()) beforeSe else "Mirror Pack"
+        val match = seRegex.find(fileName)
+        val beforeSe = if (match != null) fileName.substring(0, match.range.first) else fileName.substringBeforeLast('.')
+        val cleaned = beforeSe.replace('.', ' ').replace('_', ' ').trim(' ', '-', '[', ']')
+        return if (cleaned.isNotBlank()) cleaned else "Mirror Pack"
     }
 
     private fun cleanEpisodeTitle(fileName: String): String {
         val noExt = fileName.substringBeforeLast('.')
         val m = seRegex.find(noExt) ?: return noExt.replace('.', ' ').trim()
-        val after = noExt.substring(m.range.last + 1)
-            .replace(Regex("""\b(2160p|1080p|720p|480p|4K|WEB-DL|WEBRip|BluRay|HDRip|JioHotStar|JIOHS|NF|AMZN|MULTi|AAC|DDP|H\.?264|H\.?265|x264|x265|HEVC).*$""", RegexOption.IGNORE_CASE), "")
+        return noExt.substring(m.range.last + 1)
+            .replace(Regex("""\b(2160p|1080p|720p|480p|4K|WEB-DL|WEBRip|BluRay|HDRip|JioHotStar|JIOHS|NF|AMZN|MULTi|AAC|DDP|H\.?264|H\.?265|x264|x265|HEVC|HDR).*$""", RegexOption.IGNORE_CASE), "")
             .replace('.', ' ')
             .replace('_', ' ')
             .trim(' ', '-', '[', ']')
-        return after
     }
 
     private fun describeUrl(url: String): String {
@@ -159,9 +175,11 @@ class MirrorPlayer : MainAPI() {
         }
         return when {
             url.contains("/video/packs/", true) -> "Open HubCloud Pack ($host)"
+            url.contains("pixeldrain.", true) && url.contains("/l/", true) -> "Open PixelDrain List ($host)"
             url.contains("hubcloud.", true) -> "Open HubCloud Link ($host)"
             url.contains("gdflix.", true) -> "Open GDFlix Link ($host)"
             url.contains("hubdrive.", true) -> "Open HubDrive Link ($host)"
+            url.contains("fastdl.", true) -> "Open FastDL Link ($host)"
             url.contains("pixeldrain.", true) -> "Open PixelDrain Link"
             else -> "Open Direct Stream ($host)"
         }
@@ -187,22 +205,46 @@ class MirrorPlayer : MainAPI() {
     }
 
     override suspend fun getMainPage(page: Int, request: MainPageRequest): HomePageResponse {
-        val items = if (page <= 1) {
-            listOf(
+        if (page > 1) return newHomePageResponse(request.name, emptyList(), false)
+
+        val items = mutableListOf<SearchResponse>()
+        try {
+            val raw = app.get(PLAYLIST_JSON_URL, timeout = 8).text
+            val arr = JSONArray(raw)
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val url = obj.optString("url").trim()
+                if (!url.startsWith("http")) continue
+                val title = obj.optString("title").trim().ifBlank { describeUrl(url) }
+                val typeStr = obj.optString("type").trim()
+                val tvType = if (typeStr.equals("TvSeries", true) || url.contains("/pack", true) || url.contains("/l/", true)) {
+                    TvType.TvSeries
+                } else {
+                    TvType.Movie
+                }
+                val poster = obj.optString("poster").trim().ifBlank { null }
+                items.add(
+                    newMovieSearchResponse(title, url, tvType) {
+                        this.posterUrl = poster
+                    }
+                )
+            }
+        } catch (_: Throwable) {
+        }
+
+        if (items.isEmpty()) {
+            items.add(
                 newMovieSearchResponse(
                     "The Court S01E65-E68 (Sample Pack)",
-                    "https://hubcloud.mov/video/packs/p2i3h3o9mnzzy1h",
+                    FALLBACK_SAMPLE_URL,
                     TvType.TvSeries
                 )
             )
-        } else {
-            emptyList()
         }
         return newHomePageResponse(request.name, items, false)
     }
 
     override suspend fun search(query: String): List<SearchResponse> {
-        // Users can paste one or more http(s) URLs directly into CloudStream Search.
         val urls = Regex("""https?://\S+""")
             .findAll(query.trim())
             .map { it.value.trimEnd(',', ';', ')') }
@@ -212,7 +254,11 @@ class MirrorPlayer : MainAPI() {
         if (urls.isEmpty()) return emptyList()
 
         return urls.map { u ->
-            val type = if (u.contains("/pack", true)) TvType.TvSeries else TvType.Movie
+            val type = if (u.contains("/pack", true) || (u.contains("pixeldrain.", true) && u.contains("/l/", true))) {
+                TvType.TvSeries
+            } else {
+                TvType.Movie
+            }
             newMovieSearchResponse(describeUrl(u), u, type)
         }
     }
@@ -271,14 +317,61 @@ class MirrorPlayer : MainAPI() {
                     if (episodes.isNotEmpty()) {
                         val sorted = episodes.sortedWith(compareBy({ it.season ?: 1 }, { it.episode ?: 0 }))
                         return newTvSeriesLoadResponse(seriesName, cleanUrl, TvType.TvSeries, sorted) {
-                            this.plot = "Direct HubCloud pack (${sorted.size} episodes). Paste any other HubCloud/GDFlix/HubDrive link in Search to play."
+                            this.plot = "Direct HubCloud pack (${sorted.size} episodes). Edit MyCS3-Repo/playlist.json to pin more links on Home."
                         }
                     }
                 }
             }
         }
 
-        // 2. GDFlix Pack (/pack/<id>) -> TvSeries of /file/<id> items if non-gated
+        // 2. Pixeldrain List/Folder (/l/<id>) -> full TvSeries episode list via /api/list/<id>
+        if (cleanUrl.contains("pixeldrain.", true) && cleanUrl.contains("/l/", true)) {
+            val listId = cleanUrl.substringAfter("/l/").substringBefore("?").substringBefore("/").trim()
+            if (listId.isNotEmpty()) {
+                try {
+                    val res = app.get("$pageBase/api/list/$listId", timeout = 12)
+                    val obj = JSONObject(res.text)
+                    val files = obj.optJSONArray("files")
+                    if (obj.optBoolean("success", false) && files != null && files.length() > 0) {
+                        var seriesName = obj.optString("title").trim().ifBlank { "PixelDrain List" }
+                        val episodes = mutableListOf<Episode>()
+                        for (i in 0 until files.length()) {
+                            val f = files.optJSONObject(i) ?: continue
+                            val id = f.optString("id").trim()
+                            val fName = f.optString("name").trim()
+                            if (id.isEmpty() || isArchiveUrl(fName)) continue
+                            if (i == 0 && seriesName == "PixelDrain List" && fName.isNotBlank()) {
+                                seriesName = cleanSeriesTitle(fName)
+                            }
+                            val sizeStr = formatBytes(f.optLong("size", 0L))
+                            val seMatch = seRegex.find(fName)
+                            val seasonNum = seMatch?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 1
+                            val epNum = seMatch?.groupValues?.getOrNull(2)?.toIntOrNull()
+                                ?: epOnlyRegex.find(fName)?.groupValues?.getOrNull(1)?.toIntOrNull()
+                                ?: (i + 1)
+                            val epTitleRaw = cleanEpisodeTitle(fName).ifBlank { "Episode $epNum" }
+                            val epDisplay = if (sizeStr.isNotBlank()) "$epTitleRaw [$sizeStr]" else epTitleRaw
+                            episodes.add(
+                                newEpisode("$pageBase/api/file/$id?download") {
+                                    this.name = epDisplay
+                                    this.season = seasonNum
+                                    this.episode = epNum
+                                }
+                            )
+                        }
+                        if (episodes.isNotEmpty()) {
+                            val sorted = episodes.sortedWith(compareBy({ it.season ?: 1 }, { it.episode ?: 0 }))
+                            return newTvSeriesLoadResponse(seriesName, cleanUrl, TvType.TvSeries, sorted) {
+                                this.plot = "PixelDrain list (${sorted.size} playable files)."
+                            }
+                        }
+                    }
+                } catch (_: Throwable) {
+                }
+            }
+        }
+
+        // 3. GDFlix Pack (/pack/<id>) -> TvSeries of /file/<id> items if non-gated
         if (cleanUrl.contains("gdflix.", true) && cleanUrl.contains("/pack/", true)) {
             val res = app.get(cleanUrl, referer = "$pageBase/", timeout = 15)
             if (res.code == 200 && !isBlockedHtml(res.text)) {
@@ -294,7 +387,7 @@ class MirrorPlayer : MainAPI() {
                 for ((idx, a) in fileLinks.withIndex()) {
                     val fUrl = resolveHref(a.attr("href"), pageBase)
                     val fName = a.text().trim()
-                    if (fUrl.isBlank() || fName.isBlank()) continue
+                    if (fUrl.isBlank() || fName.isBlank() || isArchiveUrl(fName)) continue
                     val seMatch = seRegex.find(fName)
                     val seasonNum = seMatch?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 1
                     val epNum = seMatch?.groupValues?.getOrNull(2)?.toIntOrNull()
@@ -316,7 +409,6 @@ class MirrorPlayer : MainAPI() {
             }
         }
 
-        // 3. Single file / movie / video link
         val title = try {
             val seg = URI(cleanUrl).path.trimEnd('/').substringAfterLast('/')
             seg.ifBlank { describeUrl(cleanUrl) }
@@ -325,6 +417,30 @@ class MirrorPlayer : MainAPI() {
         }
         return newMovieLoadResponse(title, cleanUrl, TvType.Movie, cleanUrl) {
             this.plot = "Direct mirror link. Tap Play to resolve non-gated streams."
+        }
+    }
+
+    private suspend fun resolveFastDl(
+        url: String,
+        callback: (ExtractorLink) -> Unit,
+        emitted: MutableSet<String>
+    ) {
+        val base = extractBaseUrl(url)
+        val res = app.get(url, referer = "$base/", timeout = 15)
+        if (res.code == 403 || res.code == 404 || isBlockedHtml(res.text)) return
+        val reurl = reurlRegex.find(res.text)?.groupValues?.getOrNull(1)?.trim() ?: return
+        val direct = if (reurl.contains("link=")) reurl.substringAfter("link=") else reurl
+        if (direct.startsWith("http") && !isArchiveUrl(direct) && emitted.add(dedupeKey(direct))) {
+            callback.invoke(
+                newExtractorLink(
+                    source = name,
+                    name = "FastDL${extractTags(direct)} [Direct]",
+                    url = direct,
+                    type = ExtractorLinkType.VIDEO
+                ) {
+                    this.quality = parseQuality(direct)
+                }
+            )
         }
     }
 
@@ -340,7 +456,6 @@ class MirrorPlayer : MainAPI() {
         val firstHtml = firstRes.text
         val firstDoc = firstRes.document
 
-        // Handle /video/, /drive/, and /box/
         var nextHref: String? = null
         val vdLink = firstDoc.selectFirst("div.vd > center > a[href]")
         if (vdLink != null) {
@@ -570,7 +685,7 @@ class MirrorPlayer : MainAPI() {
             }
             .distinct()
 
-        for (target in targets) {
+        targets.amap { target ->
             try {
                 if (target.contains("hubcloud.", true)) {
                     resolveHubCloud(target, subtitleCallback, callback, emitted)
@@ -591,23 +706,24 @@ class MirrorPlayer : MainAPI() {
         val url = data.trim()
         if (!url.startsWith("http")) return false
         val lower = url.lowercase()
-        val emitted = mutableSetOf<String>()
+        val emitted = Collections.synchronizedSet(mutableSetOf<String>())
 
         when {
             lower.contains("hubdrive.") -> resolveHubDrive(url, subtitleCallback, callback, emitted)
             lower.contains("hubcloud.") -> resolveHubCloud(url, subtitleCallback, callback, emitted)
             lower.contains("gdflix.") || lower.contains("gdlink.") -> resolveGDFlix(url, subtitleCallback, callback, emitted)
+            lower.contains("fastdl.") -> resolveFastDl(url, callback, emitted)
             lower.contains("pixeldrain.") -> {
                 val valid = resolveValidPixeldrainUrl(url)
                 if (!valid.isNullOrBlank() && emitted.add(dedupeKey(valid))) {
                     callback.invoke(
                         newExtractorLink(
                             source = name,
-                            name = "PixelDrain [Direct]",
+                            name = "PixelDrain${extractTags(url)} [Direct]",
                             url = valid,
                             type = ExtractorLinkType.VIDEO
                         ) {
-                            this.quality = Qualities.Unknown.value
+                            this.quality = parseQuality(url)
                         }
                     )
                 }

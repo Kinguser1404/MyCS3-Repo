@@ -9,7 +9,10 @@ import com.lagradost.cloudstream3.utils.ExtractorLinkType
 import com.lagradost.cloudstream3.utils.Qualities
 import com.lagradost.cloudstream3.utils.loadExtractor
 import com.lagradost.cloudstream3.utils.newExtractorLink
+import com.lagradost.cloudstream3.amap
 import java.net.URI
+
+private val reurlRegex = Regex("""var\s+reurl\s*=\s*['"]([^'"]+)['"]""")
 
 private fun extractBaseUrl(url: String): String {
     return try {
@@ -54,6 +57,12 @@ private fun extractStreamTags(text: String): String {
         text.contains("480p", true) -> parts.add("480p")
     }
     val lower = text.lowercase()
+    if (lower.contains("hdr") || lower.contains("dolby vision") || Regex("""\bdv\b""").containsMatchIn(lower)) {
+        parts.add("HDR")
+    }
+    if (lower.contains("hevc") || lower.contains("h265") || lower.contains("h.265") || lower.contains("x265")) {
+        parts.add("HEVC")
+    }
     when {
         lower.contains("tamil") || Regex("""\btam\b""").containsMatchIn(lower) -> {
             if (lower.contains("multi") || lower.contains("telugu") || lower.contains("hindi")) parts.add("TAM+") else parts.add("TAM")
@@ -128,6 +137,26 @@ suspend fun resolveMovies4uMirror(
     if (lower.contains("winexch") || lower.contains("tinyurl") || lower.contains("filebee.") || lower.contains("vegadrive.")) return
 
     when {
+        lower.contains("fastdl.") -> {
+            val base = extractBaseUrl(url)
+            val res = app.get(url, referer = referer ?: "$base/", timeout = 12)
+            if (res.code == 403 || res.code == 404 || isBlockedOrChallengeHtml(res.text)) return
+            val reurl = reurlRegex.find(res.text)?.groupValues?.getOrNull(1)?.trim() ?: return
+            val direct = if (reurl.contains("link=")) reurl.substringAfter("link=") else reurl
+            if (direct.startsWith("http") && !isArchiveUrl(direct) && emitted.add(urlDedupeKey(direct))) {
+                val tag = extractStreamTags(labelHint)
+                callback.invoke(
+                    newExtractorLink(
+                        source = "Movies4u",
+                        name = "Movies4u$tag [FastDL]",
+                        url = direct,
+                        type = ExtractorLinkType.VIDEO
+                    ) {
+                        this.quality = parseQuality(labelHint)
+                    }
+                )
+            }
+        }
         lower.contains("hubdrive.") -> {
             internalHubDrive.resolve(url, labelHint, referer, subtitleCallback, callback, emitted)
         }
@@ -199,7 +228,7 @@ private class M4uHubDrive : ExtractorApi() {
             }
             .distinct()
 
-        for (target in targets) {
+        targets.amap { target ->
             try {
                 resolveMovies4uMirror(target, labelHint, url, subtitleCallback, callback, emitted)
             } catch (_: Throwable) {
@@ -247,19 +276,23 @@ private class M4uHubCloud : ExtractorApi() {
         val firstHtml = firstRes.text
         val firstDoc = firstRes.document
 
-        // Handle both /box/ (<a href="...?t=...">Generate Direct Download Link</a>)
-        // and /drive/ (var url = 'https://gamerxyt.com/hubcloud.php?...')
         var generateHref: String? = null
-        for (a in firstDoc.select("a[href]")) {
-            val txt = a.text().trim()
-            val href = a.attr("href").trim()
-            if (txt.contains("Generate Direct Download", true) ||
-                href.contains("hubcloud.php", true) ||
-                href.contains("gamerxyt.com", true) ||
-                (url.contains("/box/", true) && href.contains("?t="))
-            ) {
-                generateHref = href
-                break
+        val vdLink = firstDoc.selectFirst("div.vd > center > a[href]")
+        if (vdLink != null) {
+            generateHref = vdLink.attr("href").trim()
+        }
+        if (generateHref.isNullOrBlank()) {
+            for (a in firstDoc.select("a[href]")) {
+                val txt = a.text().trim()
+                val href = a.attr("href").trim()
+                if (txt.contains("Generate Direct Download", true) ||
+                    href.contains("hubcloud.php", true) ||
+                    href.contains("gamerxyt.com", true) ||
+                    (url.contains("/box/", true) && href.contains("?t="))
+                ) {
+                    generateHref = href
+                    break
+                }
             }
         }
 
@@ -267,7 +300,6 @@ private class M4uHubCloud : ExtractorApi() {
             generateHref
                 ?: varUrlRegex.find(firstHtml)?.groupValues?.getOrNull(1)
                 ?: extractDoubleAtob(firstHtml)
-                ?: firstDoc.selectFirst("div.vd > center > a")?.attr("href")?.trim()
             )?.let { resolveHref(it, pageBase) }
 
         if (nextUrl.isNullOrBlank()) return

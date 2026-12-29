@@ -2,14 +2,14 @@
   {
     "url": "https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/ExtraFlix.cs3",
     "status": 1,
-    "version": 4,
+    "version": 5,
     "name": "ExtraFlix",
     "internalName": "ExtraFlix",
     "authors": [
       "Custom"
     ],
-    "description": "ExtraFlix v4 (e16.extraflix.mobi) \u2014 Pixeldrain /api/file/ direct fix + skips dead 404 links, isolated extractors, Untouched HQ/4K Multi-Audio, Tamil Movies category.",
-    "fileSize": 55530,
+    "description": "ExtraFlix v5 \u2014 Auto domain updater (domains.json), HubCloud /box/ & play4u direct R2 support, Pixeldrain /api/file/ + 404 skip, Untouched HQ/4K Multi-Audio, Tamil category.",
+    "fileSize": 58180,
     "repositoryUrl": "https://github.com/Kinguser1404/MyCS3-Repo",
     "language": "en",
     "tvTypes": [
@@ -19,20 +19,20 @@
     ],
     "iconUrl": "https://e16.extraflix.mobi/wp-content/uploads/2024/01/favicon.png",
     "apiVersion": 1,
-    "fileHash": "sha256-6ef3804f3a7b7b34abd4db93b5ab0b47f7d1b5a758f844e3225667b343d96ea0"
+    "fileHash": "sha256-1226661bae9414a79b8259a500f5702e29daf1370233a1967e9abe78e7b01759"
   },
   {
     "url": "https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/MoviesHuntFix.cs3",
     "status": 1,
-    "version": 5,
+    "version": 6,
     "name": "MoviesHunt Fix",
     "internalName": "MoviesHuntFix",
     "authors": [
       "Faisal",
       "CustomFix"
     ],
-    "description": "MoviesHunt Fix v5 \u2014 isolated extractors (no global label hijacking), lookup.php JSON search, h4/h5 AbhiLinks series, movieshunt.cam.",
-    "fileSize": 53678,
+    "description": "MoviesHunt Fix v6 \u2014 Auto domain updater (domains.json), HubCloud /box/ & play4u direct R2 support, live Pixeldrain /info 404 skip, isolated extractors, lookup.php JSON search.",
+    "fileSize": 56847,
     "repositoryUrl": "https://github.com/Kinguser1404/MyCS3-Repo",
     "language": "en",
     "tvTypes": [
@@ -42,19 +42,19 @@
     ],
     "iconUrl": "https://movieshunt.cam/wp-content/uploads/2024/11/favicon-icon.png",
     "apiVersion": 1,
-    "fileHash": "sha256-97f97160ed0cc63ae2d8ac48c009b255013a3a44e3b3a284fe915f0b40383064"
+    "fileHash": "sha256-8e721a01c71603501be3c427e4874d5dcbb3b4abd99f0aa68ac5517c042e939b"
   },
   {
     "url": "https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/Movies4u.cs3",
     "status": 1,
-    "version": 1,
+    "version": 2,
     "name": "Movies4u",
     "internalName": "Movies4u",
     "authors": [
       "Custom"
     ],
-    "description": "Movies4u (movies4u.fan) \u2014 Tamil, Multi-Audio, Dual Audio, Hindi, Hollywood, South Indian, 4K & Web Series. Isolated HubCloud (/box/ & /drive/), HubDrive, GDFlix, and live Pixeldrain extraction.",
-    "fileSize": 44722,
+    "description": "Movies4u v2 \u2014 Auto domain updater (domains.json), fixed series range-pack episode detection (no mislabeled single eps), fastdl.beer direct support, parallel amap loading, HDR/HEVC/4K/Tamil tags.",
+    "fileSize": 50727,
     "repositoryUrl": "https://github.com/Kinguser1404/MyCS3-Repo",
     "language": "en",
     "tvTypes": [
@@ -64,19 +64,19 @@
     ],
     "iconUrl": "https://movies4u.fan/wp-content/uploads/2025/09/cropped-faviconV2-300x300.png",
     "apiVersion": 1,
-    "fileHash": "sha256-0e62172886ad14d1f9c47379aabd7807c790781ccbd2bf0f36d7bbe53b6cfb6d"
+    "fileHash": "sha256-5967ef059801a8e78d3edc02ba1eb32326158334422de7ac0359acdbf614415c"
   },
   {
     "url": "https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/MirrorPlayer.cs3",
     "status": 1,
-    "version": 1,
+    "version": 2,
     "name": "Mirror Player",
     "internalName": "MirrorPlayer",
     "authors": [
       "Custom"
     ],
-    "description": "Paste any HubCloud (/video/packs/, /video/, /drive/, /box/), GDFlix, HubDrive, Pixeldrain, or direct MKV/MP4 URL into Search to stream directly. Packs auto-expand into full episode lists.",
-    "fileSize": 34889,
+    "description": "Mirror Player v2 \u2014 Dynamic GitHub playlist.json Home watchlist, HubCloud (/video/packs/, /video/, /drive/, /box/), Pixeldrain /l/ lists & live /u/ check, GDFlix, HubDrive, fastdl.beer, and direct MKV/MP4 URLs.",
+    "fileSize": 41010,
     "repositoryUrl": "https://github.com/Kinguser1404/MyCS3-Repo",
     "language": "en",
     "tvTypes": [
@@ -85,6 +85,6 @@
     ],
     "iconUrl": "https://hubcloud.mov/favicon.ico",
     "apiVersion": 1,
-    "fileHash": "sha256-e3b23f938cd26d772bc78971c126454da06ff23b80344b3904617d7c5ade4fd0"
+    "fileHash": "sha256-bf6578b02d672fadcde58f093d8ca70c18d38e6ea0b1a0b788e31c419a7a619b"
   }
 ]

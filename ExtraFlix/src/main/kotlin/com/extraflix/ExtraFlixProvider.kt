@@ -22,6 +22,26 @@ class ExtraFlixProvider : MainAPI() {
     )
 
     companion object {
+        private const val FALLBACK_MAIN_URL = "https://e16.extraflix.mobi"
+        private const val DOMAINS_JSON_URL =
+            "https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/domains.json"
+
+        @Volatile
+        private var resolvedBaseUrl: String? = null
+
+        suspend fun getLatestMainUrl(): String {
+            resolvedBaseUrl?.let { return it }
+            return try {
+                val text = app.get(DOMAINS_JSON_URL, timeout = 8).text
+                val remote = JSONObject(text).optString("extraflix").trim().trimEnd('/')
+                val chosen = if (remote.startsWith("http")) remote else FALLBACK_MAIN_URL
+                resolvedBaseUrl = chosen
+                chosen
+            } catch (_: Throwable) {
+                FALLBACK_MAIN_URL
+            }
+        }
+
         private val SEASON_REGEX = Regex("""Season\s*(\d+)""", RegexOption.IGNORE_CASE)
         private val EPISODE_NUM_REGEX = Regex("""Episodes?\s*(\d+)""", RegexOption.IGNORE_CASE)
         private val YEAR_REGEX = Regex("""\b(19\d{2}|20\d{2})\b""")
@@ -120,7 +140,8 @@ class ExtraFlixProvider : MainAPI() {
     }
 
     override suspend fun getMainPage(page: Int, request: MainPageRequest): HomePageResponse {
-        val base = mainUrl.trimEnd('/')
+        val base = getLatestMainUrl()
+        mainUrl = base
         val url = "$base${request.data}$page/"
         val doc = app.get(url, referer = "$base/").document
         val items = doc.select("article.entry-card").mapNotNull { it.toSearchResult(base) }
@@ -134,7 +155,8 @@ class ExtraFlixProvider : MainAPI() {
         val normalized = normalizeSearchQuery(query)
         if (normalized.isEmpty()) return emptyList()
 
-        val base = mainUrl.trimEnd('/')
+        val base = getLatestMainUrl()
+        mainUrl = base
         val encoded = URLEncoder.encode(normalized, "UTF-8")
         val jsonText = app.get(
             "$base/api/search.php?q=$encoded&page=1",
@@ -244,7 +266,8 @@ class ExtraFlixProvider : MainAPI() {
     }
 
     override suspend fun load(url: String): LoadResponse {
-        val base = mainUrl.trimEnd('/')
+        val base = getLatestMainUrl()
+        mainUrl = base
         val targetUrl = toAbsoluteUrl(url, base)
         val doc = app.get(targetUrl, referer = "$base/").document
 

@@ -1,7 +1,7 @@
-version = 1
+version = 2
 
 cloudstream {
-    description = "Mirror Player — Paste any HubCloud (/video/packs/, /video/, /drive/, /box/), GDFlix, HubDrive, Pixeldrain, or direct MKV/MP4 URL into Search to stream directly in CloudStream."
+    description = "Mirror Player v2 — Dynamic GitHub playlist.json Home watchlist, HubCloud (/video/packs/, /video/, /drive/, /box/), Pixeldrain /l/ lists & live /u/ check, GDFlix, HubDrive, fastdl.beer, and direct MKV/MP4 URLs."
     authors = listOf("Custom")
     status = 1
     tvTypes = listOf("Movie", "TvSeries")

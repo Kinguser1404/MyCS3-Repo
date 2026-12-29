@@ -25,6 +25,8 @@ class MoviesHuntFixProvider : MainAPI() {
     companion object {
         private const val FALLBACK_MAIN_URL = "https://movieshunt.cam"
         private const val DOMAINS_JSON_URL =
+            "https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/domains.json"
+        private const val UPSTREAM_DOMAINS_JSON_URL =
             "https://raw.githubusercontent.com/Faisal0786/test/main/urls.json"
 
         private val SEASON_REGEX = Regex("""Season\s*(\d+)""", RegexOption.IGNORE_CASE)
@@ -43,16 +45,18 @@ class MoviesHuntFixProvider : MainAPI() {
 
         suspend fun getLatestMainUrl(): String {
             resolvedBaseUrl?.let { return it }
-            return try {
-                val text = app.get(DOMAINS_JSON_URL, timeout = 8).text
-                val obj = JSONObject(text)
-                val remote = obj.optString("movieshunt").trim().trimEnd('/')
-                val chosen = if (remote.startsWith("http")) remote else FALLBACK_MAIN_URL
-                resolvedBaseUrl = chosen
-                chosen
-            } catch (_: Throwable) {
-                FALLBACK_MAIN_URL
+            for (jsonUrl in listOf(DOMAINS_JSON_URL, UPSTREAM_DOMAINS_JSON_URL)) {
+                try {
+                    val text = app.get(jsonUrl, timeout = 8).text
+                    val remote = JSONObject(text).optString("movieshunt").trim().trimEnd('/')
+                    if (remote.startsWith("http")) {
+                        resolvedBaseUrl = remote
+                        return remote
+                    }
+                } catch (_: Throwable) {
+                }
             }
+            return FALLBACK_MAIN_URL
         }
     }
 

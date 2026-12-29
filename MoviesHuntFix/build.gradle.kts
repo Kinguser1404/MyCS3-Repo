@@ -1,11 +1,11 @@
-version = 5
+version = 6
 
 android {
     namespace = "com.huntfix"
 }
 
 cloudstream {
-    description = "Fixed MoviesHunt provider v5 — isolated extractors (no global label hijacking), lookup.php JSON search, h4/h5 AbhiLinks series, movieshunt.cam."
+    description = "MoviesHunt Fix v6 — Auto domain updater (domains.json), HubCloud /box/ & play4u direct R2 support, live Pixeldrain /info 404 skip, isolated extractors, lookup.php JSON search."
     authors = listOf("Faisal", "CustomFix")
     status = 1
     tvTypes = listOf("Movie", "TvSeries", "Anime")

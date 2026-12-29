@@ -5,6 +5,7 @@ import com.lagradost.cloudstream3.HomePageResponse
 import com.lagradost.cloudstream3.LoadResponse
 import com.lagradost.cloudstream3.MainAPI
 import com.lagradost.cloudstream3.MainPageRequest
+import com.lagradost.cloudstream3.Score
 import com.lagradost.cloudstream3.SearchResponse
 import com.lagradost.cloudstream3.SubtitleFile
 import com.lagradost.cloudstream3.TvType
@@ -15,16 +16,17 @@ import com.lagradost.cloudstream3.newHomePageResponse
 import com.lagradost.cloudstream3.newMovieLoadResponse
 import com.lagradost.cloudstream3.newMovieSearchResponse
 import com.lagradost.cloudstream3.newTvSeriesLoadResponse
-import com.lagradost.cloudstream3.Score
 import com.lagradost.cloudstream3.utils.ExtractorLink
+import com.lagradost.cloudstream3.amap
 import org.json.JSONArray
 import org.json.JSONObject
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import java.net.URLEncoder
+import java.util.Collections
 
 class Movies4u : MainAPI() {
-    override var mainUrl = "https://movies4u.fan"
+    override var mainUrl = FALLBACK_MAIN_URL
     override var name = "Movies4u"
     override val hasMainPage = true
     override var lang = "en"
@@ -34,6 +36,28 @@ class Movies4u : MainAPI() {
         TvType.TvSeries,
         TvType.Anime
     )
+
+    companion object {
+        private const val FALLBACK_MAIN_URL = "https://movies4u.fan"
+        private const val DOMAINS_JSON_URL =
+            "https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/domains.json"
+
+        @Volatile
+        private var resolvedBaseUrl: String? = null
+
+        suspend fun getLatestMainUrl(): String {
+            resolvedBaseUrl?.let { return it }
+            return try {
+                val text = app.get(DOMAINS_JSON_URL, timeout = 8).text
+                val remote = JSONObject(text).optString("movies4u").trim().trimEnd('/')
+                val chosen = if (remote.startsWith("http")) remote else FALLBACK_MAIN_URL
+                resolvedBaseUrl = chosen
+                chosen
+            } catch (_: Throwable) {
+                FALLBACK_MAIN_URL
+            }
+        }
+    }
 
     override val mainPage = mainPageOf(
         "" to "Latest",
@@ -55,7 +79,8 @@ class Movies4u : MainAPI() {
     private val yearRegex = Regex("""\b(19\d{2}|20\d{2})\b""")
     private val ratingRegex = Regex("""IMDb\s*Rating\s*[:\-–]*\s*([0-9]+(?:\.[0-9]+)?)\s*/\s*10""", RegexOption.IGNORE_CASE)
     private val seasonRegex = Regex("""(?:Season|S)\s*0*(\d{1,2})\b""", RegexOption.IGNORE_CASE)
-    private val episodeRegex = Regex("""(?:Episodes?|Ep\.?|E)\s*[:\-–]*\s*0*(\d{1,3})\b""", RegexOption.IGNORE_CASE)
+    private val rangeEpisodeRegex = Regex("""(?:Episodes?|Ep\.?|E)\s*[:\-–—]*\s*0*(\d{1,3})\s*[-–—]\s*0*(\d{1,3})""", RegexOption.IGNORE_CASE)
+    private val episodeRegex = Regex("""(?:Episodes?|Ep\.?|E)\s*[:\-–—]*\s*0*(\d{1,3})\b""", RegexOption.IGNORE_CASE)
 
     private fun cleanTitle(raw: String): String {
         return raw
@@ -67,7 +92,7 @@ class Movies4u : MainAPI() {
             .trim()
     }
 
-    private fun absoluteUrl(raw: String, base: String = mainUrl): String {
+    private fun absoluteUrl(raw: String, base: String): String {
         val trimmed = raw.trim()
         if (trimmed.isEmpty()) return ""
         return when {
@@ -84,6 +109,7 @@ class Movies4u : MainAPI() {
             l.contains("hubdrive.") ||
             l.contains("gdflix.") ||
             l.contains("gdlink.") ||
+            l.contains("fastdl.") ||
             l.contains("pixeldrain.") ||
             l.contains("gofile.io")
     }
@@ -93,11 +119,11 @@ class Movies4u : MainAPI() {
         return l.contains("batch") || l.contains("zip") || l.contains("complete pack")
     }
 
-    private fun parseCard(article: Element): SearchResponse? {
+    private fun parseCard(article: Element, base: String): SearchResponse? {
         val titleAnchor = article.selectFirst("h2.entry-title a[href]")
             ?: article.selectFirst("a[href]")
             ?: return null
-        val href = absoluteUrl(titleAnchor.attr("href"))
+        val href = absoluteUrl(titleAnchor.attr("href"), base)
         if (href.isBlank() || !href.startsWith("http")) return null
         val rawTitle = titleAnchor.text().trim()
             .ifBlank { article.selectFirst("a[aria-label]")?.attr("aria-label")?.trim().orEmpty() }
@@ -109,7 +135,7 @@ class Movies4u : MainAPI() {
             val rawSrc = img.attr("data-src")
                 .ifBlank { img.attr("data-lazy-src") }
                 .ifBlank { img.attr("src") }
-            val resolved = absoluteUrl(rawSrc)
+            val resolved = absoluteUrl(rawSrc, base)
             if (resolved.isNotBlank()) poster = resolved
         }
 
@@ -119,30 +145,42 @@ class Movies4u : MainAPI() {
     }
 
     override suspend fun getMainPage(page: Int, request: MainPageRequest): HomePageResponse {
+        val base = getLatestMainUrl()
+        mainUrl = base
         val path = request.data.trimEnd('/')
         val url = when {
-            path.isEmpty() && page <= 1 -> "$mainUrl/"
-            path.isEmpty() -> "$mainUrl/page/$page/"
-            page <= 1 -> "$mainUrl$path/"
-            else -> "$mainUrl$path/page/$page/"
+            path.isEmpty() && page <= 1 -> "$base/"
+            path.isEmpty() -> "$base/page/$page/"
+            page <= 1 -> "$base$path/"
+            else -> "$base$path/page/$page/"
         }
         val doc = app.get(url, timeout = 15).document
         val items = doc.select("article.entry-card, article")
-            .mapNotNull { parseCard(it) }
+            .mapNotNull { parseCard(it, base) }
             .distinctBy { it.url }
         val hasNext = doc.selectFirst("a.next, a.page-numbers.next") != null || items.size >= 12
         return newHomePageResponse(request.name, items, hasNext)
     }
 
     override suspend fun search(query: String): List<SearchResponse> {
+        val base = getLatestMainUrl()
+        mainUrl = base
         val encoded = URLEncoder.encode(query.trim(), "UTF-8")
-        val doc = app.get("$mainUrl/?s=$encoded", timeout = 15).document
-        return doc.select("article.entry-card, article")
-            .mapNotNull { parseCard(it) }
-            .distinctBy { it.url }
+        val doc1 = app.get("$base/?s=$encoded", timeout = 15).document
+        val results = doc1.select("article.entry-card, article")
+            .mapNotNull { parseCard(it, base) }
+            .toMutableList()
+        if (doc1.selectFirst("a.next, a.page-numbers.next") != null) {
+            try {
+                val doc2 = app.get("$base/page/2/?s=$encoded", timeout = 12).document
+                results.addAll(doc2.select("article.entry-card, article").mapNotNull { parseCard(it, base) })
+            } catch (_: Throwable) {
+            }
+        }
+        return results.distinctBy { it.url }
     }
 
-    private fun extractEntryLinks(doc: Document): List<Pair<String, String>> {
+    private fun extractEntryLinks(doc: Document, base: String): List<Pair<String, String>> {
         val content = doc.selectFirst("div.entry-content") ?: return emptyList()
         val results = mutableListOf<Pair<String, String>>()
         var currentHeading = ""
@@ -161,11 +199,11 @@ class Movies4u : MainAPI() {
                 }
                 continue
             }
-            val href = absoluteUrl(el.attr("href"))
+            val href = absoluteUrl(el.attr("href"), base)
             val btnText = el.text().trim()
             val lower = href.lowercase()
             if (!href.startsWith("http")) continue
-            if (lower.contains("movies4u.fan") || lower.contains("1movies4u.") ||
+            if (lower.contains("movies4u.") || lower.contains("1movies4u.") ||
                 lower.endsWith(".apk") || lower.contains("ibb.co") ||
                 lower.contains("pixhost.to") || lower.contains("catimages.org") ||
                 lower.contains("t.me/") || lower.contains("telegram")
@@ -180,11 +218,14 @@ class Movies4u : MainAPI() {
 
     private suspend fun buildSeriesEpisodes(
         links: List<Pair<String, String>>,
-        pageTitle: String
+        pageTitle: String,
+        base: String
     ): List<Episode> {
-        val grouped = LinkedHashMap<Pair<Int, Int>, MutableList<Pair<String, String>>>()
+        // Keep single episodes and range-pack episodes separate so ranges like "17-20"
+        // are NEVER mislabeled as fake single "Episode 17".
+        val singles = LinkedHashMap<Pair<Int, Int>, MutableList<Pair<String, String>>>()
+        val ranges = LinkedHashMap<Triple<Int, Int, Int>, MutableList<Pair<String, String>>>()
 
-        // Cap mdrive pages expanded during load() to avoid slow timeouts on huge multi-season shows.
         val nonZipLinks = links.filterNot { isPackOrArchiveLabel(it.second) }.take(12)
 
         for ((linkUrl, label) in nonZipLinks) {
@@ -195,7 +236,7 @@ class Movies4u : MainAPI() {
 
             if (lowerUrl.contains("mdrive.")) {
                 try {
-                    val mDoc = app.get(linkUrl, referer = "$mainUrl/", timeout = 15).document
+                    val mDoc = app.get(linkUrl, referer = "$base/", timeout = 15).document
                     val mTitle = mDoc.selectFirst("h1, h2")?.text()?.trim().orEmpty()
                     val mSeason = seasonRegex.find(mTitle)?.groupValues?.getOrNull(1)?.toIntOrNull()
                         ?: seasonFromLabel
@@ -209,48 +250,100 @@ class Movies4u : MainAPI() {
                     val fullHint = "$mTitle $label $qualityHint".trim()
 
                     var currentEp = 0
+                    var currentRange: Pair<Int, Int>? = null
                     for (el in mDoc.select("h1, h2, h3, h4, h5, a[href]")) {
                         val tag = el.tagName().lowercase()
                         if (tag.startsWith("h")) {
                             val hText = el.text().trim()
+                            val rMatch = rangeEpisodeRegex.find(hText)
+                            if (rMatch != null) {
+                                val startEp = rMatch.groupValues[1].toIntOrNull() ?: 0
+                                val endEp = rMatch.groupValues[2].toIntOrNull() ?: 0
+                                if (startEp > 0 && endEp > startEp && endEp < 500) {
+                                    currentEp = 0
+                                    currentRange = startEp to endEp
+                                    continue
+                                }
+                            }
                             val epMatch = episodeRegex.find(hText)?.groupValues?.getOrNull(1)?.toIntOrNull()
                             if (epMatch != null && epMatch > 0 && epMatch < 500) {
                                 currentEp = epMatch
+                                currentRange = null
                             }
                             continue
                         }
-                        if (currentEp <= 0) continue
-                        val href = absoluteUrl(el.attr("href"))
+                        val href = absoluteUrl(el.attr("href"), base)
                         if (!isSupportedMirror(href)) continue
-                        val key = mSeason to currentEp
-                        val bucket = grouped.getOrPut(key) { mutableListOf() }
-                        bucket.add(href to fullHint)
+                        if (currentEp > 0) {
+                            singles.getOrPut(mSeason to currentEp) { mutableListOf() }.add(href to fullHint)
+                        } else if (currentRange != null) {
+                            val r = currentRange
+                            ranges.getOrPut(Triple(mSeason, r.first, r.second)) { mutableListOf() }
+                                .add(href to fullHint)
+                        }
                     }
                 } catch (_: Throwable) {
                 }
             } else if (isSupportedMirror(linkUrl)) {
+                val rMatch = rangeEpisodeRegex.find(label)
+                if (rMatch != null) {
+                    val startEp = rMatch.groupValues[1].toIntOrNull() ?: 0
+                    val endEp = rMatch.groupValues[2].toIntOrNull() ?: 0
+                    if (startEp > 0 && endEp > startEp) {
+                        ranges.getOrPut(Triple(seasonFromLabel, startEp, endEp)) { mutableListOf() }
+                            .add(linkUrl to label)
+                        continue
+                    }
+                }
                 val epNum = episodeRegex.find(label)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 1
-                val key = seasonFromLabel to epNum
-                grouped.getOrPut(key) { mutableListOf() }.add(linkUrl to label)
+                singles.getOrPut(seasonFromLabel to epNum) { mutableListOf() }.add(linkUrl to label)
             }
         }
 
-        val sortedKeys = grouped.keys.sortedWith(compareBy({ it.first }, { it.second }))
-        return sortedKeys.map { (season, ep) ->
-            val mirrors = grouped[season to ep].orEmpty().distinctBy { it.first }
+        // Prefer real single episodes whenever available; only expose clearly labeled range entries
+        // for episode numbers not already covered by singles.
+        val out = mutableListOf<Episode>()
+        val coveredSingleEps = singles.keys.toSet()
+
+        for ((season, ep) in singles.keys.sortedWith(compareBy({ it.first }, { it.second }))) {
+            val mirrors = singles[season to ep].orEmpty().distinctBy { it.first }
             val arr = JSONArray()
             for ((u, lbl) in mirrors) {
                 arr.put(JSONObject().put("url", u).put("label", lbl))
             }
-            newEpisode(arr.toString()) {
-                this.name = "Episode $ep"
-                this.season = season
-                this.episode = ep
+            out.add(
+                newEpisode(arr.toString()) {
+                    this.name = "Episode $ep"
+                    this.season = season
+                    this.episode = ep
+                }
+            )
+        }
+
+        if (singles.isEmpty()) {
+            for ((s, startEp, endEp) in ranges.keys.sortedWith(compareBy({ it.first }, { it.second }))) {
+                if (coveredSingleEps.contains(s to startEp)) continue
+                val mirrors = ranges[Triple(s, startEp, endEp)].orEmpty().distinctBy { it.first }
+                val arr = JSONArray()
+                for ((u, lbl) in mirrors) {
+                    arr.put(JSONObject().put("url", u).put("label", lbl))
+                }
+                out.add(
+                    newEpisode(arr.toString()) {
+                        this.name = "Episodes $startEp-$endEp (Pack)"
+                        this.season = s
+                        this.episode = startEp
+                    }
+                )
             }
         }
+
+        return out
     }
 
     override suspend fun load(url: String): LoadResponse {
+        val base = getLatestMainUrl()
+        mainUrl = base
         val doc = app.get(url, timeout = 15).document
         val rawTitle = doc.selectFirst("h1.page-title, h1.entry-title, h1")?.text()?.trim().orEmpty()
         val title = cleanTitle(rawTitle.ifBlank { "Movies4u" })
@@ -283,7 +376,7 @@ class Movies4u : MainAPI() {
             }
         }
 
-        val allLinks = extractEntryLinks(doc)
+        val allLinks = extractEntryLinks(doc, base)
         val hasSeriesMarker = rawTitle.contains("Season", true) ||
             rawTitle.contains("WEB Series", true) ||
             rawTitle.contains("TV Show", true) ||
@@ -296,7 +389,7 @@ class Movies4u : MainAPI() {
             }
 
         if (hasSeriesMarker) {
-            val episodes = buildSeriesEpisodes(allLinks, rawTitle)
+            val episodes = buildSeriesEpisodes(allLinks, rawTitle, base)
             if (episodes.isNotEmpty()) {
                 return newTvSeriesLoadResponse(title, url, TvType.TvSeries, episodes) {
                     this.posterUrl = poster
@@ -328,6 +421,7 @@ class Movies4u : MainAPI() {
         subtitleCallback: (SubtitleFile) -> Unit,
         callback: (ExtractorLink) -> Unit
     ): Boolean {
+        val base = getLatestMainUrl()
         val trimmed = data.trim()
         val entries = mutableListOf<Pair<String, String>>()
         if (trimmed.startsWith("[")) {
@@ -347,14 +441,13 @@ class Movies4u : MainAPI() {
 
         if (entries.isEmpty()) return false
 
-        val emitted = mutableSetOf<String>()
-        val initialCount = emitted.size
+        val emitted = Collections.synchronizedSet(mutableSetOf<String>())
 
-        for ((entryUrl, entryLabel) in entries.distinctBy { it.first }) {
+        entries.distinctBy { it.first }.amap { (entryUrl, entryLabel) ->
             val lower = entryUrl.lowercase()
             if (lower.contains("mdrive.")) {
                 try {
-                    val mDoc = app.get(entryUrl, referer = "$mainUrl/", timeout = 15).document
+                    val mDoc = app.get(entryUrl, referer = "$base/", timeout = 15).document
                     val mTitle = mDoc.selectFirst("h1, h2")?.text()?.trim().orEmpty()
                     var currentQuality = ""
                     val mirrors = mutableListOf<Pair<String, String>>()
@@ -370,14 +463,14 @@ class Movies4u : MainAPI() {
                             }
                             continue
                         }
-                        val href = absoluteUrl(el.attr("href"))
+                        val href = absoluteUrl(el.attr("href"), base)
                         if (!isSupportedMirror(href)) continue
                         val combinedLabel = listOf(entryLabel, mTitle, currentQuality)
                             .filter { it.isNotBlank() }
                             .joinToString(" ")
                         mirrors.add(href to combinedLabel)
                     }
-                    for ((mUrl, mLbl) in mirrors.distinctBy { it.first }) {
+                    mirrors.distinctBy { it.first }.amap { (mUrl, mLbl) ->
                         try {
                             resolveMovies4uMirror(mUrl, mLbl, entryUrl, subtitleCallback, callback, emitted)
                         } catch (_: Throwable) {
@@ -387,12 +480,12 @@ class Movies4u : MainAPI() {
                 }
             } else {
                 try {
-                    resolveMovies4uMirror(entryUrl, entryLabel, "$mainUrl/", subtitleCallback, callback, emitted)
+                    resolveMovies4uMirror(entryUrl, entryLabel, "$base/", subtitleCallback, callback, emitted)
                 } catch (_: Throwable) {
                 }
             }
         }
 
-        return emitted.size > initialCount
+        return emitted.isNotEmpty()
     }
 }

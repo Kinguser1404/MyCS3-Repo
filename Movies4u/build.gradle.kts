@@ -1,7 +1,7 @@
-version = 1
+version = 2
 
 cloudstream {
-    description = "Movies4u (movies4u.fan) — Tamil, Multi-Audio, Dual Audio, Hindi, Hollywood, South Indian, 4K & Web Series with isolated HubCloud (/box/ & /drive/), HubDrive, GDFlix, and Pixeldrain direct extraction."
+    description = "Movies4u v2 — Auto domain updater, fixed series range-pack episode detection (no mislabeled single eps), fastdl.beer direct support, parallel mirror loading, and HDR/HEVC/4K/Tamil tags."
     authors = listOf("Custom")
     status = 1
     tvTypes = listOf("Movie", "TvSeries", "Anime")
