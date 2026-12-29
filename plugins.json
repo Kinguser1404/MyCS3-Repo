@@ -86,5 +86,26 @@
     "iconUrl": "https://hubcloud.mov/favicon.ico",
     "apiVersion": 1,
     "fileHash": "sha256-f59cdf61965cddebe8f2ab3db32faa5fd8fee5c65152282a8ad18201b2ac1e8f"
+  },
+  {
+    "url": "https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/TamilGun.cs3",
+    "status": 1,
+    "version": 1,
+    "name": "TamilGun",
+    "internalName": "TamilGun",
+    "authors": [
+      "Custom"
+    ],
+    "description": "TamilGun v1 (tamilgun.now) \u2014 Pure Tamil HD Movies, Dubbed Movies, Web Series & Malayalam. Auto domain updater (domains.json), parallel iframe extraction, live verified HLS .m3u8 streams sorted by resolution (1080p/720p/SD).",
+    "fileSize": 28755,
+    "repositoryUrl": "https://github.com/Kinguser1404/MyCS3-Repo",
+    "language": "ta",
+    "tvTypes": [
+      "Movie",
+      "TvSeries"
+    ],
+    "iconUrl": "https://tamilgun.now/wp-content/uploads/2024/08/cropped-tamilgun-logo-192x192.png",
+    "apiVersion": 1,
+    "fileHash": "sha256-53f7e521e8803943f5a44859a0f3f2e19c8e7e9a4cccacec9e83db611adf1c8b"
   }
 ]
