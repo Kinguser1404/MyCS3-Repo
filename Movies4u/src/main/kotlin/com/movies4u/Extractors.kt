@@ -132,9 +132,8 @@ suspend fun resolveMovies4uMirror(
     callback: (ExtractorLink) -> Unit,
     emitted: MutableSet<String>
 ) {
+    if (Movies4u.isHostDisabled(url)) return
     val lower = url.lowercase()
-    if (lower.contains("t.me/") || lower.contains("/tg/") || lower.contains("telegram")) return
-    if (lower.contains("winexch") || lower.contains("tinyurl") || lower.contains("filebee.") || lower.contains("vegadrive.")) return
 
     when {
         lower.contains("fastdl.") -> {

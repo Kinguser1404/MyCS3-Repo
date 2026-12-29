@@ -1,11 +1,11 @@
-version = 6
+version = 7
 
 android {
     namespace = "com.extraflix"
 }
 
 cloudstream {
-    description = "ExtraFlix v6 — Speed Pack (5-min cache, parallel amap loading, 4s Pixeldrain timeout, FSL/R2 priority sorting), auto domain updater, HubCloud /box/ & play4u direct R2."
+    description = "ExtraFlix v7 — Remote dead-host blocklist (domains.json), Speed Pack (5-min cache, parallel amap, 4s Pixeldrain timeout, FSL/R2 priority), HubCloud /box/ & play4u."
     authors = listOf("Custom")
     status = 1
     tvTypes = listOf("Movie", "TvSeries", "Anime")

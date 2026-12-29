@@ -60,11 +60,34 @@ class ExtraFlixProvider : MainAPI() {
         @Volatile
         private var resolvedBaseUrl: String? = null
 
+        @Volatile
+        var disabledHosts: Set<String> = setOf(
+            "filebee.", "vegadrive.", "vcloud.my", "drivehub.",
+            "winexch", "tinyurl", "t.me/", "/tg/", "telegram"
+        )
+
+        private fun isHostDisabled(url: String): Boolean {
+            val lower = url.lowercase()
+            return disabledHosts.any { it.isNotBlank() && lower.contains(it) }
+        }
+
+        private fun applyDisabledHosts(obj: JSONObject) {
+            val arr = obj.optJSONArray("disabledHosts") ?: return
+            val parsed = mutableSetOf<String>()
+            for (i in 0 until arr.length()) {
+                val item = arr.optString(i).trim().lowercase()
+                if (item.isNotEmpty()) parsed.add(item)
+            }
+            if (parsed.isNotEmpty()) disabledHosts = parsed
+        }
+
         suspend fun getLatestMainUrl(): String {
             resolvedBaseUrl?.let { return it }
             return try {
                 val text = app.get(DOMAINS_JSON_URL, timeout = 8).text
-                val remote = JSONObject(text).optString("extraflix").trim().trimEnd('/')
+                val obj = JSONObject(text)
+                applyDisabledHosts(obj)
+                val remote = obj.optString("extraflix").trim().trimEnd('/')
                 val chosen = if (remote.startsWith("http")) remote else FALLBACK_MAIN_URL
                 resolvedBaseUrl = chosen
                 chosen
@@ -488,7 +511,7 @@ class ExtraFlixProvider : MainAPI() {
         val collected = java.util.Collections.synchronizedList(mutableListOf<ExtractorLink>())
         val collector: (ExtractorLink) -> Unit = { collected.add(it) }
 
-        finalLinks.toList().amap { link ->
+        finalLinks.toList().filterNot { isHostDisabled(it) }.amap { link ->
             try {
                 resolveExtraFlixMirror(link, referer, subtitleCallback, collector)
             } catch (_: Throwable) {

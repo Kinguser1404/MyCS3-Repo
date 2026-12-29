@@ -1,11 +1,11 @@
-version = 7
+version = 8
 
 android {
     namespace = "com.huntfix"
 }
 
 cloudstream {
-    description = "MoviesHunt Fix v7 — Speed Pack (5-min AbhiLinks cache, parallel amap load & loadLinks, 4s Pixeldrain timeout, FSL/R2 priority sorting), auto domain updater, HubCloud /box/ & play4u."
+    description = "MoviesHunt Fix v8 — Remote dead-host blocklist (domains.json), Speed Pack (5-min cache, parallel amap, 4s Pixeldrain timeout, FSL/R2 priority), HubCloud /box/ & play4u."
     authors = listOf("Faisal", "CustomFix")
     status = 1
     tvTypes = listOf("Movie", "TvSeries", "Anime")

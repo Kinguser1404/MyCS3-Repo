@@ -74,12 +74,35 @@ class MoviesHuntFixProvider : MainAPI() {
         @Volatile
         private var resolvedBaseUrl: String? = null
 
+        @Volatile
+        var disabledHosts: Set<String> = setOf(
+            "filebee.", "vegadrive.", "vcloud.my", "drivehub.",
+            "winexch", "tinyurl", "t.me/", "/tg/", "telegram"
+        )
+
+        private fun isHostDisabled(url: String): Boolean {
+            val lower = url.lowercase()
+            return disabledHosts.any { it.isNotBlank() && lower.contains(it) }
+        }
+
+        private fun applyDisabledHosts(obj: JSONObject) {
+            val arr = obj.optJSONArray("disabledHosts") ?: return
+            val parsed = mutableSetOf<String>()
+            for (i in 0 until arr.length()) {
+                val item = arr.optString(i).trim().lowercase()
+                if (item.isNotEmpty()) parsed.add(item)
+            }
+            if (parsed.isNotEmpty()) disabledHosts = parsed
+        }
+
         suspend fun getLatestMainUrl(): String {
             resolvedBaseUrl?.let { return it }
             for (jsonUrl in listOf(DOMAINS_JSON_URL, UPSTREAM_DOMAINS_JSON_URL)) {
                 try {
                     val text = app.get(jsonUrl, timeout = 8).text
-                    val remote = JSONObject(text).optString("movieshunt").trim().trimEnd('/')
+                    val obj = JSONObject(text)
+                    applyDisabledHosts(obj)
+                    val remote = obj.optString("movieshunt").trim().trimEnd('/')
                     if (remote.startsWith("http")) {
                         resolvedBaseUrl = remote
                         return remote
@@ -502,7 +525,7 @@ class MoviesHuntFixProvider : MainAPI() {
         val collected = java.util.Collections.synchronizedList(mutableListOf<ExtractorLink>())
         val collector: (ExtractorLink) -> Unit = { collected.add(it) }
 
-        extractedLinks.toList().amap { link ->
+        extractedLinks.toList().filterNot { isHostDisabled(it) }.amap { link ->
             try {
                 resolveMoviesHuntMirror(link, referer, subtitleCallback, collector)
             } catch (_: Throwable) {

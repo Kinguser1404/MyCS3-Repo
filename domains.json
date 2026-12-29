@@ -1,5 +1,16 @@
 {
   "extraflix": "https://e16.extraflix.mobi",
   "movieshunt": "https://movieshunt.cam",
-  "movies4u": "https://movies4u.fan"
+  "movies4u": "https://movies4u.fan",
+  "disabledHosts": [
+    "filebee.",
+    "vegadrive.",
+    "vcloud.my",
+    "drivehub.",
+    "winexch",
+    "tinyurl",
+    "t.me/",
+    "/tg/",
+    "telegram"
+  ]
 }

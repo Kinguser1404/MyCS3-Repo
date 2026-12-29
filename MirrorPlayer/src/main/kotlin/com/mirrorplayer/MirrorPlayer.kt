@@ -43,12 +43,44 @@ class MirrorPlayer : MainAPI() {
     companion object {
         private const val PLAYLIST_JSON_URL =
             "https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/playlist.json"
+        private const val DOMAINS_JSON_URL =
+            "https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/domains.json"
         private const val FALLBACK_SAMPLE_URL =
             "https://hubcloud.mov/video/packs/p2i3h3o9mnzzy1h"
         private const val PLAYLIST_CACHE_TTL_MS = 5 * 60 * 1000L
 
         @Volatile
         private var cachedPlaylist: Pair<Long, List<SearchResponse>>? = null
+
+        @Volatile
+        private var blocklistLoaded = false
+
+        @Volatile
+        private var disabledHosts: Set<String> = setOf(
+            "filebee.", "vegadrive.", "vcloud.my", "drivehub.",
+            "winexch", "tinyurl", "t.me/", "/tg/", "telegram"
+        )
+
+        private fun isHostDisabled(url: String): Boolean {
+            val lower = url.lowercase()
+            return disabledHosts.any { it.isNotBlank() && lower.contains(it) }
+        }
+
+        private suspend fun ensureBlocklistLoaded() {
+            if (blocklistLoaded) return
+            blocklistLoaded = true
+            try {
+                val text = app.get(DOMAINS_JSON_URL, timeout = 4).text
+                val arr = JSONObject(text).optJSONArray("disabledHosts") ?: return
+                val parsed = mutableSetOf<String>()
+                for (i in 0 until arr.length()) {
+                    val item = arr.optString(i).trim().lowercase()
+                    if (item.isNotEmpty()) parsed.add(item)
+                }
+                if (parsed.isNotEmpty()) disabledHosts = parsed
+            } catch (_: Throwable) {
+            }
+        }
 
         private fun streamPriority(link: ExtractorLink): Int {
             val n = link.name.lowercase()
@@ -730,6 +762,8 @@ class MirrorPlayer : MainAPI() {
     ): Boolean {
         val url = data.trim()
         if (!url.startsWith("http")) return false
+        ensureBlocklistLoaded()
+        if (isHostDisabled(url)) return false
         val lower = url.lowercase()
         val emitted = Collections.synchronizedSet(mutableSetOf<String>())
         val collected = Collections.synchronizedList(mutableListOf<ExtractorLink>())

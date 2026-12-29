@@ -2,14 +2,14 @@
   {
     "url": "https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/ExtraFlix.cs3",
     "status": 1,
-    "version": 6,
+    "version": 7,
     "name": "ExtraFlix",
     "internalName": "ExtraFlix",
     "authors": [
       "Custom"
     ],
-    "description": "ExtraFlix v6 \u2014 Speed Pack (5-min cache, parallel amap loading, 4s Pixeldrain timeout, FSL/R2 priority sorting), auto domain updater, HubCloud /box/ & play4u direct R2.",
-    "fileSize": 61049,
+    "description": "ExtraFlix v7 \u2014 Remote dead-host blocklist (domains.json), Speed Pack (5-min cache, parallel amap, 4s Pixeldrain timeout, FSL/R2 priority), HubCloud /box/ & play4u.",
+    "fileSize": 62098,
     "repositoryUrl": "https://github.com/Kinguser1404/MyCS3-Repo",
     "language": "en",
     "tvTypes": [
@@ -19,20 +19,20 @@
     ],
     "iconUrl": "https://e16.extraflix.mobi/wp-content/uploads/2024/01/favicon.png",
     "apiVersion": 1,
-    "fileHash": "sha256-bc405d4205700ce437c6adcb45de3edf406752b0ef57bb99d65461bcd59cd12a"
+    "fileHash": "sha256-c389f75af44d56e4fcabefd00da210ad42aa035770da209d75d899f0c3933cda"
   },
   {
     "url": "https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/MoviesHuntFix.cs3",
     "status": 1,
-    "version": 7,
+    "version": 8,
     "name": "MoviesHunt Fix",
     "internalName": "MoviesHuntFix",
     "authors": [
       "Faisal",
       "CustomFix"
     ],
-    "description": "MoviesHunt Fix v7 \u2014 Speed Pack (5-min AbhiLinks cache, parallel amap load & loadLinks, 4s Pixeldrain timeout, FSL/R2 priority sorting), auto domain updater, HubCloud /box/ & play4u.",
-    "fileSize": 58197,
+    "description": "MoviesHunt Fix v8 \u2014 Remote dead-host blocklist (domains.json), Speed Pack (5-min cache, parallel amap, 4s Pixeldrain timeout, FSL/R2 priority), HubCloud /box/ & play4u.",
+    "fileSize": 59150,
     "repositoryUrl": "https://github.com/Kinguser1404/MyCS3-Repo",
     "language": "en",
     "tvTypes": [
@@ -42,19 +42,19 @@
     ],
     "iconUrl": "https://movieshunt.cam/wp-content/uploads/2024/11/favicon-icon.png",
     "apiVersion": 1,
-    "fileHash": "sha256-02a330e23a6a9f215e92142cbbc7b883b5c0ced0e95de0b0a3b07408207781b5"
+    "fileHash": "sha256-9f808d73c80c9cb05ef337fcc37b04e1c913092cf1965eb944aeba658d01addf"
   },
   {
     "url": "https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/Movies4u.cs3",
     "status": 1,
-    "version": 4,
+    "version": 5,
     "name": "Movies4u",
     "internalName": "Movies4u",
     "authors": [
       "Custom"
     ],
-    "description": "Movies4u v4 \u2014 Speed Pack (5-min mdrive cache, 4s Pixeldrain timeout, FSL/R2 priority sorting), 30s retry, auto domain updater, range-pack fix, fastdl.beer, HDR/HEVC/4K/Tamil.",
-    "fileSize": 52479,
+    "description": "Movies4u v5 \u2014 Remote dead-host blocklist (domains.json), Speed Pack (5-min cache, 4s Pixeldrain timeout, FSL/R2 priority), 30s retry, range-pack fix, fastdl.beer, HDR/HEVC/4K/Tamil.",
+    "fileSize": 53174,
     "repositoryUrl": "https://github.com/Kinguser1404/MyCS3-Repo",
     "language": "en",
     "tvTypes": [
@@ -64,19 +64,19 @@
     ],
     "iconUrl": "https://movies4u.fan/wp-content/uploads/2025/09/cropped-faviconV2-300x300.png",
     "apiVersion": 1,
-    "fileHash": "sha256-462d64cff64155547b3798af26d96a0c96dca64b7ea77a7feb5a386a96c6d97d"
+    "fileHash": "sha256-0142c640e8409a76246a6ac4eb118cf6f899ab1f307edb985be253de2432ea62"
   },
   {
     "url": "https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/MirrorPlayer.cs3",
     "status": 1,
-    "version": 3,
+    "version": 4,
     "name": "Mirror Player",
     "internalName": "MirrorPlayer",
     "authors": [
       "Custom"
     ],
-    "description": "Mirror Player v3 \u2014 Speed Pack (5-min playlist cache, 4s Pixeldrain timeout, FSL/R2 priority sorting), dynamic playlist.json, HubCloud packs, Pixeldrain /l/ lists, GDFlix, fastdl.beer.",
-    "fileSize": 42923,
+    "description": "Mirror Player v4 \u2014 Remote dead-host blocklist (domains.json), Speed Pack (5-min playlist cache, 4s Pixeldrain timeout, FSL/R2 priority), HubCloud packs, Pixeldrain /l/ lists, fastdl.beer.",
+    "fileSize": 44394,
     "repositoryUrl": "https://github.com/Kinguser1404/MyCS3-Repo",
     "language": "en",
     "tvTypes": [
@@ -85,6 +85,6 @@
     ],
     "iconUrl": "https://hubcloud.mov/favicon.ico",
     "apiVersion": 1,
-    "fileHash": "sha256-d43fc68f9033f2122f819e7ed15804f38af45aba27d266f83d2d83e6fbb08b80"
+    "fileHash": "sha256-53179f8d05679107618f96bbc7e3acc0d8aef5b5a071d9be85a02ac6522b2d11"
   }
 ]
