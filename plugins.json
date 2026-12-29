@@ -86,5 +86,27 @@
     "iconUrl": "https://hubcloud.mov/favicon.ico",
     "apiVersion": 1,
     "fileHash": "sha256-68a4a94ff3c9b7ebb897ba402fa94892a938c26d8b1efbf3e4815eba39a71e81"
+  },
+  {
+    "url": "https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/Flicx.cs3",
+    "status": 1,
+    "version": 1,
+    "name": "Flicx",
+    "internalName": "Flicx",
+    "authors": [
+      "Custom"
+    ],
+    "description": "Flicx (fli.cx) \u2014 Fast JSON browse & search across 2.9M titles (Tamil Movies, Tamil Series, Malayalam, Telugu, Hindi, 4K), parallel multi-season episode loading, HLS .m3u8 + backup mirrors, and VTT subtitles.",
+    "fileSize": 29011,
+    "repositoryUrl": "https://github.com/Kinguser1404/MyCS3-Repo",
+    "language": "en",
+    "tvTypes": [
+      "Movie",
+      "TvSeries",
+      "Anime"
+    ],
+    "iconUrl": "https://fli.cx/favicon.png",
+    "apiVersion": 1,
+    "fileHash": "sha256-b3f0ad28e018c579d7baf2f0fb7f1af59d6ca6d551faac57ac375218e397bcf6"
   }
 ]
