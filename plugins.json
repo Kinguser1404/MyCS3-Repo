@@ -150,5 +150,25 @@
     "iconUrl": "https://www.tamildhool.tech/wp-content/uploads/2019/03/cropped-tdtrans-192x192.png",
     "apiVersion": 1,
     "fileHash": "sha256-cb4822a7d7f4ed7348b6cc9fa39ae34cb8669fe62d8fbee0050b9c8916b79287"
+  },
+  {
+    "url": "https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/TamilYogi.cs3",
+    "status": 1,
+    "version": 1,
+    "name": "TamilYogi",
+    "internalName": "TamilYogi",
+    "authors": [
+      "Custom"
+    ],
+    "description": "TamilYogi v1 (tamilyogi.equipment) \u2014 Pure Tamil Movies, Tamil Dubbed, Anime & Malayalam. Multi-server parallel extraction (VidHide 720p HD, VidMoly, Vidara API + subtitles), auto domain updater (domains.json), live verified HLS .m3u8.",
+    "fileSize": 33415,
+    "repositoryUrl": "https://github.com/Kinguser1404/MyCS3-Repo",
+    "language": "ta",
+    "tvTypes": [
+      "Movie"
+    ],
+    "iconUrl": "https://tamilyogi.equipment/wp-content/uploads/2026/03/tamiilyogi-icon.png",
+    "apiVersion": 1,
+    "fileHash": "sha256-5cc663d5ddbab005bb96a4f0522033e2e998d0340005e92ab75406e67b542669"
   }
 ]

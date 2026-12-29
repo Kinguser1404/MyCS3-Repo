@@ -19,11 +19,12 @@ https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/repo.json
 | **TamilGun** | v1 | `domains.json` (`tamilgun.now`) | Pure Tamil-first HD Movies, Dubbed Movies, Web Series & Malayalam; auto domain updater, parallel iframe extraction, live verified HLS `.m3u8` sorted by resolution (`1080p`/`720p`/SD) |
 | **MoviesDrive** | v1 | `domains.json` (`new8.moviesdrive.cyou`) | 4K DS4K / 1080p / HEVC Multi-Audio & Tamil movies/series; auto domain updater + dead-host blocklist, fast Typesense search (`/search.php`), Speed Pack, HubCloud/GDFlix/PixelDrain/FastDL |
 | **TamilDhool** | v1 | `domains.json` (`www.tamildhool.tech`) | Pure Tamil TV Shows & Serials (Vijay TV, Sun TV, Zee Tamil, *Neeya Naana*, same-day uploads); direct **720p HD** + **480p BunnyCDN** HLS `.m3u8` (zero ads/redirects), auto domain updater |
+| **TamilYogi** | v1 | `domains.json` (`tamilyogi.equipment`) | Pure Tamil Movies, Tamil Dubbed, Anime & Malayalam; multi-server parallel extraction (**VidHide 720p HD**, **VidMoly**, **Vidara API + subtitles**), live verified HLS `.m3u8`, auto domain updater |
 
 ## Remote Config Files (Edit from Mobile — No Rebuild Needed!)
 
 - **`domains.json`**
-  - Update `extraflix`, `movieshunt`, `movies4u`, `tamilgun`, `moviesdrive`, or `tamildhool` URL if a site changes domain.
+  - Update `extraflix`, `movieshunt`, `movies4u`, `tamilgun`, `moviesdrive`, `tamildhool`, or `tamilyogi` URL if a site changes domain.
   - Add/remove mirror substrings in **`disabledHosts`** to skip dead or blocked hosts instantly.
 - **`playlist.json`**
   - Add any `hubcloud.mov/video/packs/...`, `pixeldrain.dev/l/...`, `hubcloud.mov/drive/...`, or direct `.mkv` URL (keep valid JSON commas `,` between items!). It automatically appears on **Mirror Player**'s Home screen.
@@ -31,7 +32,7 @@ https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/repo.json
 ## GitHub Actions Auto-Build
 
 - Editing any plugin Kotlin file or bumping `version = N` in `*/build.gradle.kts` automatically triggers **`.github/workflows/build.yml`**.
-- The workflow compiles all 7 `.cs3` plugins, verifies ZIP + DEX Adler32/SHA-1 checksums via `.github/scripts/update_manifests.py`, updates `plugins.json` (`version`, `fileSize`, `fileHash`), and commits them back to `main`.
+- The workflow compiles all 8 `.cs3` plugins, verifies ZIP + DEX Adler32/SHA-1 checksums via `.github/scripts/update_manifests.py`, updates `plugins.json` (`version`, `fileSize`, `fileHash`), and commits them back to `main`.
 - You can also run it manually anytime from GitHub → **Actions** → **Build CloudStream Plugins** → **Run workflow**.
 
 ## Install / Update in CloudStream 3
@@ -39,4 +40,4 @@ https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/repo.json
 1. Open **CloudStream** → **Settings** → **Extensions** → **Add repository** (or open existing **MyCS3 Repo**).
 2. Paste:
    `https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/repo.json`
-3. Install / update **ExtraFlix (v7)**, **MoviesHunt Fix (v8)**, **Movies4u (v5)**, **Mirror Player (v5)**, **TamilGun (v1)**, **MoviesDrive (v1)**, and **TamilDhool (v1)**.
+3. Install / update **ExtraFlix (v7)**, **MoviesHunt Fix (v8)**, **Movies4u (v5)**, **Mirror Player (v5)**, **TamilGun (v1)**, **MoviesDrive (v1)**, **TamilDhool (v1)**, and **TamilYogi (v1)**.
