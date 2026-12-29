@@ -69,14 +69,14 @@
   {
     "url": "https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/MirrorPlayer.cs3",
     "status": 1,
-    "version": 4,
+    "version": 5,
     "name": "Mirror Player",
     "internalName": "MirrorPlayer",
     "authors": [
       "Custom"
     ],
-    "description": "Mirror Player v4 \u2014 Remote dead-host blocklist (domains.json), Speed Pack (5-min playlist cache, 4s Pixeldrain timeout, FSL/R2 priority), HubCloud packs, Pixeldrain /l/ lists, fastdl.beer.",
-    "fileSize": 44391,
+    "description": "Mirror Player v5 \u2014 Rich playlist.json posters/plot/year, 4K/HEVC/audio/size episode labels, total pack size summary, remote dead-host blocklist, Speed Pack, HubCloud packs, Pixeldrain /l/ lists, GDFlix, fastdl.beer.",
+    "fileSize": 48727,
     "repositoryUrl": "https://github.com/Kinguser1404/MyCS3-Repo",
     "language": "en",
     "tvTypes": [
@@ -85,6 +85,6 @@
     ],
     "iconUrl": "https://hubcloud.mov/favicon.ico",
     "apiVersion": 1,
-    "fileHash": "sha256-13357df86c3a9535bb78fcf340fccbfd3aa94b879fceb9a081d3aa5808f0090d"
+    "fileHash": "sha256-980844f4f193c047db1b6a76859b6735fb530c96c04dc429a5cb8ff57a68ea34"
   }
 ]

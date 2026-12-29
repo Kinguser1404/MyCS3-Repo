@@ -1,7 +1,7 @@
-version = 4
+version = 5
 
 cloudstream {
-    description = "Mirror Player v4 — Remote dead-host blocklist (domains.json), Speed Pack (5-min playlist cache, 4s Pixeldrain timeout, FSL/R2 priority), HubCloud packs, Pixeldrain /l/ lists, fastdl.beer."
+    description = "Mirror Player v5 — Rich playlist.json posters/plot/year, 4K/HEVC/audio/size episode labels, total pack size summary, remote dead-host blocklist, Speed Pack, HubCloud packs, Pixeldrain /l/ lists, GDFlix, fastdl.beer."
     authors = listOf("Custom")
     status = 1
     tvTypes = listOf("Movie", "TvSeries")

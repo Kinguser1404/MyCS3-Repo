@@ -49,8 +49,20 @@ class MirrorPlayer : MainAPI() {
             "https://hubcloud.mov/video/packs/p2i3h3o9mnzzy1h"
         private const val PLAYLIST_CACHE_TTL_MS = 5 * 60 * 1000L
 
+        private data class PlaylistMeta(
+            val title: String,
+            val url: String,
+            val tvType: TvType,
+            val poster: String?,
+            val plot: String?,
+            val year: Int?
+        )
+
         @Volatile
         private var cachedPlaylist: Pair<Long, List<SearchResponse>>? = null
+
+        @Volatile
+        private var cachedMetaByUrl: Map<String, PlaylistMeta> = emptyMap()
 
         @Volatile
         private var blocklistLoaded = false
@@ -262,6 +274,7 @@ class MirrorPlayer : MainAPI() {
         }
 
         val items = mutableListOf<SearchResponse>()
+        val metaMap = mutableMapOf<String, PlaylistMeta>()
         try {
             val raw = app.get(PLAYLIST_JSON_URL, timeout = 6).text
             val arr = JSONArray(raw)
@@ -277,6 +290,9 @@ class MirrorPlayer : MainAPI() {
                     TvType.Movie
                 }
                 val poster = obj.optString("poster").trim().ifBlank { null }
+                val plot = obj.optString("plot").trim().ifBlank { null }
+                val year = obj.optInt("year", 0).takeIf { it in 1900..2100 }
+                metaMap[url] = PlaylistMeta(title, url, tvType, poster, plot, year)
                 items.add(
                     newMovieSearchResponse(title, url, tvType) {
                         this.posterUrl = poster
@@ -285,6 +301,7 @@ class MirrorPlayer : MainAPI() {
             }
             if (items.isNotEmpty()) {
                 cachedPlaylist = now to items.toList()
+                cachedMetaByUrl = metaMap.toMap()
             }
         } catch (_: Throwable) {
         }
@@ -311,18 +328,32 @@ class MirrorPlayer : MainAPI() {
         if (urls.isEmpty()) return emptyList()
 
         return urls.map { u ->
-            val type = if (u.contains("/pack", true) || (u.contains("pixeldrain.", true) && u.contains("/l/", true))) {
+            val meta = cachedMetaByUrl[u]
+            val type = meta?.tvType ?: if (u.contains("/pack", true) || (u.contains("pixeldrain.", true) && u.contains("/l/", true))) {
                 TvType.TvSeries
             } else {
                 TvType.Movie
             }
-            newMovieSearchResponse(describeUrl(u), u, type)
+            val display = meta?.title ?: describeUrl(u)
+            newMovieSearchResponse(display, u, type) {
+                this.posterUrl = meta?.poster
+            }
         }
+    }
+
+    private fun extractEpisodeBadge(fileName: String, sizeStr: String): String {
+        val tag = extractTags(fileName).trim().trim('[', ']')
+        return listOf(tag, sizeStr).filter { it.isNotBlank() }.joinToString(" • ")
+    }
+
+    private fun extractYearFromText(text: String): Int? {
+        return Regex("""\b(19\d{2}|20\d{2})\b""").find(text)?.groupValues?.getOrNull(1)?.toIntOrNull()
     }
 
     override suspend fun load(url: String): LoadResponse {
         val cleanUrl = url.trim()
         val pageBase = extractBaseUrl(cleanUrl)
+        val meta = cachedMetaByUrl[cleanUrl]
 
         // 1. HubCloud Video Pack (/video/packs/<id>) -> full TvSeries with real episode list
         if (cleanUrl.contains("/video/packs/", ignoreCase = true)) {
@@ -342,26 +373,29 @@ class MirrorPlayer : MainAPI() {
                 val files = packObj?.optJSONArray("files")
                 if (files != null && files.length() > 0) {
                     val episodes = mutableListOf<Episode>()
-                    var seriesName = "HubCloud Pack"
+                    var seriesName = meta?.title ?: "HubCloud Pack"
+                    var totalBytes = 0L
+                    var firstFileName = ""
                     for (i in 0 until files.length()) {
                         val f = files.optJSONObject(i) ?: continue
                         val shareId = f.optString("share_id").trim()
                         if (shareId.isEmpty()) continue
                         val fileName = f.optString("file_name").trim()
-                        val fileSize = formatBytes(f.optLong("file_size", 0L))
+                        val rawBytes = f.optLong("file_size", 0L)
+                        totalBytes += rawBytes
+                        val fileSize = formatBytes(rawBytes)
                         if (i == 0 && fileName.isNotBlank()) {
-                            seriesName = cleanSeriesTitle(fileName)
+                            firstFileName = fileName
+                            if (meta == null) seriesName = cleanSeriesTitle(fileName)
                         }
                         val seMatch = seRegex.find(fileName)
                         val seasonNum = seMatch?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 1
                         val epNum = seMatch?.groupValues?.getOrNull(2)?.toIntOrNull()
                             ?: epOnlyRegex.find(fileName)?.groupValues?.getOrNull(1)?.toIntOrNull()
                             ?: (i + 1)
-                        val epTitleRaw = cleanEpisodeTitle(fileName)
-                        val epDisplay = buildString {
-                            if (epTitleRaw.isNotBlank()) append(epTitleRaw) else append("Episode $epNum")
-                            if (fileSize.isNotBlank()) append(" [$fileSize]")
-                        }
+                        val epTitleRaw = cleanEpisodeTitle(fileName).ifBlank { "Episode $epNum" }
+                        val badge = extractEpisodeBadge(fileName, fileSize)
+                        val epDisplay = if (badge.isNotBlank()) "$epTitleRaw [$badge]" else epTitleRaw
                         val epUrl = "$pageBase/video/$shareId"
                         episodes.add(
                             newEpisode(epUrl) {
@@ -373,8 +407,20 @@ class MirrorPlayer : MainAPI() {
                     }
                     if (episodes.isNotEmpty()) {
                         val sorted = episodes.sortedWith(compareBy({ it.season ?: 1 }, { it.episode ?: 0 }))
+                        val totalSize = formatBytes(totalBytes)
+                        val summaryTag = extractTags(firstFileName).trim()
+                        val builtPlot = meta?.plot ?: buildString {
+                            append("Direct HubCloud pack (${sorted.size} episodes")
+                            if (totalSize.isNotBlank()) append(" • $totalSize total")
+                            append(")")
+                            if (summaryTag.isNotBlank()) append(" $summaryTag")
+                            append(". Edit MyCS3-Repo/playlist.json to pin more links on Home.")
+                        }
+                        val builtYear = meta?.year ?: extractYearFromText(firstFileName)
                         return newTvSeriesLoadResponse(seriesName, cleanUrl, TvType.TvSeries, sorted) {
-                            this.plot = "Direct HubCloud pack (${sorted.size} episodes). Edit MyCS3-Repo/playlist.json to pin more links on Home."
+                            this.posterUrl = meta?.poster
+                            this.year = builtYear
+                            this.plot = builtPlot
                         }
                     }
                 }
@@ -390,24 +436,32 @@ class MirrorPlayer : MainAPI() {
                     val obj = JSONObject(res.text)
                     val files = obj.optJSONArray("files")
                     if (obj.optBoolean("success", false) && files != null && files.length() > 0) {
-                        var seriesName = obj.optString("title").trim().ifBlank { "PixelDrain List" }
+                        var seriesName = meta?.title ?: obj.optString("title").trim().ifBlank { "PixelDrain List" }
                         val episodes = mutableListOf<Episode>()
+                        var totalBytes = 0L
+                        var firstFileName = ""
                         for (i in 0 until files.length()) {
                             val f = files.optJSONObject(i) ?: continue
                             val id = f.optString("id").trim()
                             val fName = f.optString("name").trim()
                             if (id.isEmpty() || isArchiveUrl(fName)) continue
-                            if (i == 0 && seriesName == "PixelDrain List" && fName.isNotBlank()) {
-                                seriesName = cleanSeriesTitle(fName)
+                            val rawBytes = f.optLong("size", 0L)
+                            totalBytes += rawBytes
+                            if (i == 0 && fName.isNotBlank()) {
+                                firstFileName = fName
+                                if (meta == null && seriesName == "PixelDrain List") {
+                                    seriesName = cleanSeriesTitle(fName)
+                                }
                             }
-                            val sizeStr = formatBytes(f.optLong("size", 0L))
+                            val sizeStr = formatBytes(rawBytes)
                             val seMatch = seRegex.find(fName)
                             val seasonNum = seMatch?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 1
                             val epNum = seMatch?.groupValues?.getOrNull(2)?.toIntOrNull()
                                 ?: epOnlyRegex.find(fName)?.groupValues?.getOrNull(1)?.toIntOrNull()
                                 ?: (i + 1)
                             val epTitleRaw = cleanEpisodeTitle(fName).ifBlank { "Episode $epNum" }
-                            val epDisplay = if (sizeStr.isNotBlank()) "$epTitleRaw [$sizeStr]" else epTitleRaw
+                            val badge = extractEpisodeBadge(fName, sizeStr)
+                            val epDisplay = if (badge.isNotBlank()) "$epTitleRaw [$badge]" else epTitleRaw
                             episodes.add(
                                 newEpisode("$pageBase/api/file/$id?download") {
                                     this.name = epDisplay
@@ -418,8 +472,11 @@ class MirrorPlayer : MainAPI() {
                         }
                         if (episodes.isNotEmpty()) {
                             val sorted = episodes.sortedWith(compareBy({ it.season ?: 1 }, { it.episode ?: 0 }))
+                            val totalSize = formatBytes(totalBytes)
                             return newTvSeriesLoadResponse(seriesName, cleanUrl, TvType.TvSeries, sorted) {
-                                this.plot = "PixelDrain list (${sorted.size} playable files)."
+                                this.posterUrl = meta?.poster
+                                this.year = meta?.year ?: extractYearFromText(firstFileName)
+                                this.plot = meta?.plot ?: "PixelDrain list (${sorted.size} playable files${if (totalSize.isNotBlank()) " • $totalSize total" else ""})."
                             }
                         }
                     }
@@ -434,9 +491,9 @@ class MirrorPlayer : MainAPI() {
             if (res.code == 200 && !isBlockedHtml(res.text)) {
                 val doc = res.document
                 val episodes = mutableListOf<Episode>()
-                var seriesName = "GDFlix Pack"
+                var seriesName = meta?.title ?: "GDFlix Pack"
                 val titleEl = doc.selectFirst("h5, h4, h3, title")
-                if (titleEl != null) {
+                if (meta == null && titleEl != null) {
                     val t = titleEl.text().replace("GDFlix |", "").trim()
                     if (t.isNotBlank()) seriesName = cleanSeriesTitle(t)
                 }
@@ -461,19 +518,25 @@ class MirrorPlayer : MainAPI() {
                 }
                 if (episodes.isNotEmpty()) {
                     val sorted = episodes.sortedWith(compareBy({ it.season ?: 1 }, { it.episode ?: 0 }))
-                    return newTvSeriesLoadResponse(seriesName, cleanUrl, TvType.TvSeries, sorted)
+                    return newTvSeriesLoadResponse(seriesName, cleanUrl, TvType.TvSeries, sorted) {
+                        this.posterUrl = meta?.poster
+                        this.year = meta?.year
+                        this.plot = meta?.plot
+                    }
                 }
             }
         }
 
-        val title = try {
+        val title = meta?.title ?: try {
             val seg = URI(cleanUrl).path.trimEnd('/').substringAfterLast('/')
             seg.ifBlank { describeUrl(cleanUrl) }
         } catch (_: Throwable) {
             describeUrl(cleanUrl)
         }
         return newMovieLoadResponse(title, cleanUrl, TvType.Movie, cleanUrl) {
-            this.plot = "Direct mirror link. Tap Play to resolve non-gated streams."
+            this.posterUrl = meta?.poster
+            this.year = meta?.year ?: extractYearFromText(title)
+            this.plot = meta?.plot ?: "Direct mirror link. Tap Play to resolve non-gated streams."
         }
     }
 
