@@ -16,7 +16,7 @@ https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/repo.json
 | **MoviesHunt Fix** | v8 | `domains.json` (`movieshunt.cam`) | Remote dead-host blocklist, Speed Pack, auto domain updater, HubCloud `/box/` & `play4u` direct R2 decoding, live Pixeldrain `/info` 404 skip, `lookup.php` JSON search, `h4`/`h5` AbhiLinks series |
 | **Movies4u** | v5 | `domains.json` (`movies4u.fan`) | Remote dead-host blocklist, Speed Pack, 30s timeout + retry, auto domain updater, fixed series range-pack detection, `fastdl.beer` direct support, HDR/HEVC/4K/Tamil tags |
 | **Mirror Player** | v5 | `playlist.json` + Paste any link | Remote dead-host blocklist, Speed Pack, dynamic GitHub `playlist.json` Home watchlist, HubCloud (`/video/packs/`, `/video/`, `/drive/`, `/box/`), Pixeldrain `/l/` lists & live `/u/` check, GDFlix, HubDrive, `fastdl.beer`, and direct MKV/MP4 URLs |
-| **Flicx** | v1 | `domains.json` (`fli.cx`) | Fast JSON browse & search across 2.9M titles (Tamil Movies, Tamil Series, Malayalam, Telugu, Hindi, 4K), parallel multi-season loading, HLS `.m3u8` + backup mirrors, `.vtt` subtitles |
+| **Flicx** | v2 | `domains.json` (`fli.cx`) | Browser UA + `Accept-Language` headers (fixes 403/Retry connection), 30s timeout + auto retry, fast JSON browse & search across 2.9M titles (Tamil Movies, Tamil Series, Malayalam, Telugu, Hindi, 4K), parallel multi-season loading, HLS `.m3u8` + backup mirrors, `.vtt` subtitles |
 
 ## Remote Config Files (Edit from Mobile — No Rebuild Needed!)
 
@@ -37,4 +37,4 @@ https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/repo.json
 1. Open **CloudStream** → **Settings** → **Extensions** → **Add repository** (or open existing **MyCS3 Repo**).
 2. Paste:
    `https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/repo.json`
-3. Install / update **ExtraFlix (v7)**, **MoviesHunt Fix (v8)**, **Movies4u (v5)**, **Mirror Player (v5)**, and **Flicx (v1)**.
+3. Install / update **ExtraFlix (v7)**, **MoviesHunt Fix (v8)**, **Movies4u (v5)**, **Mirror Player (v5)**, and **Flicx (v2)**.

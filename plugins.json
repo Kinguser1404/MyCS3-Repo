@@ -90,14 +90,14 @@
   {
     "url": "https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/Flicx.cs3",
     "status": 1,
-    "version": 1,
+    "version": 2,
     "name": "Flicx",
     "internalName": "Flicx",
     "authors": [
       "Custom"
     ],
-    "description": "Flicx (fli.cx) \u2014 Fast JSON browse & search across 2.9M titles (Tamil Movies, Tamil Series, Malayalam, Telugu, Hindi, 4K), parallel multi-season episode loading, HLS .m3u8 + backup mirrors, and VTT subtitles.",
-    "fileSize": 29009,
+    "description": "Flicx v2 (fli.cx) \u2014 Fixes 403/Retry connection (browser UA + Accept-Language headers, 30s timeout + auto retry), 2.9M titles (Tamil, Malayalam, Telugu, Hindi, 4K HLS, VTT subs).",
+    "fileSize": 30030,
     "repositoryUrl": "https://github.com/Kinguser1404/MyCS3-Repo",
     "language": "en",
     "tvTypes": [
@@ -107,6 +107,6 @@
     ],
     "iconUrl": "https://fli.cx/favicon.png",
     "apiVersion": 1,
-    "fileHash": "sha256-d50973d28cd350912c859557a980570a0088e81b082639c65f24968eac44375d"
+    "fileHash": "sha256-744f51b0de441cc974739f78a3e0136895cc085ac81926c850671d301a11bc2a"
   }
 ]

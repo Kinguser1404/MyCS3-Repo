@@ -1,7 +1,7 @@
-version = 1
+version = 2
 
 cloudstream {
-    description = "Flicx (fli.cx) — Fast JSON browse & search across 2.9M titles (Tamil Movies, Tamil Series, Malayalam, Telugu, Hindi, 4K), parallel multi-season episode loading, HLS .m3u8 + backup mirrors, and VTT subtitles."
+    description = "Flicx v2 (fli.cx) — Fixes 403/Retry connection (browser UA + Accept-Language headers, 30s timeout + auto retry), 2.9M titles (Tamil, Malayalam, Telugu, Hindi, 4K HLS, VTT subs)."
     authors = listOf("Custom")
     status = 1
     tvTypes = listOf("Movie", "TvSeries", "Anime")

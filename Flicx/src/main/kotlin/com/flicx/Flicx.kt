@@ -24,6 +24,7 @@ import com.lagradost.cloudstream3.utils.ExtractorLinkType
 import com.lagradost.cloudstream3.utils.Qualities
 import com.lagradost.cloudstream3.utils.newExtractorLink
 import org.json.JSONObject
+import org.jsoup.Jsoup
 import java.net.URI
 import java.net.URLEncoder
 import java.util.concurrent.ConcurrentHashMap
@@ -46,6 +47,19 @@ class Flicx : MainAPI() {
             "https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/domains.json"
         private const val PAGE_SIZE = 48
         private const val CACHE_TTL_MS = 5 * 60 * 1000L
+        private const val BROWSER_UA =
+            "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
+
+        private val JSON_HEADERS = mapOf(
+            "User-Agent" to BROWSER_UA,
+            "Accept" to "application/json, text/plain, */*",
+            "Accept-Language" to "en-US,en;q=0.9"
+        )
+        private val HTML_HEADERS = mapOf(
+            "User-Agent" to BROWSER_UA,
+            "Accept" to "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Accept-Language" to "en-US,en;q=0.9"
+        )
 
         private val seasonCache = ConcurrentHashMap<String, Pair<Long, List<Episode>>>()
 
@@ -55,7 +69,7 @@ class Flicx : MainAPI() {
         suspend fun getLatestMainUrl(): String {
             resolvedBaseUrl?.let { return it }
             return try {
-                val text = app.get(DOMAINS_JSON_URL, timeout = 6).text
+                val text = app.get(DOMAINS_JSON_URL, timeout = 8).text
                 val remote = JSONObject(text).optString("flicx").trim().trimEnd('/')
                 val chosen = if (remote.startsWith("http")) remote else FALLBACK_MAIN_URL
                 resolvedBaseUrl = chosen
@@ -63,6 +77,24 @@ class Flicx : MainAPI() {
             } catch (_: Throwable) {
                 FALLBACK_MAIN_URL
             }
+        }
+
+        private suspend fun fetchTextWithRetry(
+            url: String,
+            referer: String,
+            headers: Map<String, String> = JSON_HEADERS
+        ): String {
+            var lastError: Throwable? = null
+            for (attempt in 1..2) {
+                try {
+                    val res = app.get(url, referer = referer, headers = headers, timeout = 30)
+                    if (res.code in 200..299) return res.text
+                    lastError = RuntimeException("HTTP ${res.code} from $url")
+                } catch (e: Throwable) {
+                    lastError = e
+                }
+            }
+            throw lastError ?: RuntimeException("Failed to fetch $url")
         }
     }
 
@@ -157,7 +189,7 @@ class Flicx : MainAPI() {
         mainUrl = base
         val offset = ((page - 1).coerceAtLeast(0)) * PAGE_SIZE
         val url = "$base/api/browse?${request.data}&offset=$offset"
-        val text = app.get(url, referer = "$base/", headers = mapOf("Accept" to "application/json"), timeout = 20).text
+        val text = fetchTextWithRetry(url, "$base/", JSON_HEADERS)
         val root = JSONObject(text)
         val total = root.optInt("total", 0)
         val arr = root.optJSONArray("items")
@@ -178,12 +210,7 @@ class Flicx : MainAPI() {
         val base = getLatestMainUrl()
         mainUrl = base
         val encoded = URLEncoder.encode(q, "UTF-8")
-        val text = app.get(
-            "$base/api/search?q=$encoded",
-            referer = "$base/",
-            headers = mapOf("Accept" to "application/json"),
-            timeout = 15
-        ).text
+        val text = fetchTextWithRetry("$base/api/search?q=$encoded", "$base/", JSON_HEADERS)
         val arr = JSONObject(text).optJSONArray("items") ?: return emptyList()
         val results = mutableListOf<SearchResponse>()
         for (i in 0 until arr.length()) {
@@ -201,7 +228,8 @@ class Flicx : MainAPI() {
         }
 
         val url = "$base/title/$id/season/$seasonNum/"
-        val doc = app.get(url, referer = "$base/title/$id/", timeout = 20).document
+        val html = fetchTextWithRetry(url, "$base/title/$id/", HTML_HEADERS)
+        val doc = Jsoup.parse(html, base)
         val list = mutableListOf<Episode>()
         val epEls = doc.select("li.ep")
         for ((idx, el) in epEls.withIndex()) {
@@ -239,7 +267,8 @@ class Flicx : MainAPI() {
         mainUrl = base
         val id = extractId(url)
         val pageUrl = if (id.isNotEmpty()) "$base/title/$id/" else url
-        val doc = app.get(pageUrl, referer = "$base/", timeout = 20).document
+        val html = fetchTextWithRetry(pageUrl, "$base/", HTML_HEADERS)
+        val doc = Jsoup.parse(html, base)
 
         val h1Name = doc.selectFirst("h1 span.titleart__name, h1")?.text()?.trim().orEmpty()
         val titleTag = doc.title().substringBefore(" | Flicx").trim()
@@ -330,12 +359,15 @@ class Flicx : MainAPI() {
         val query = if (s > 0 && e > 0) "id=$id&s=$s&e=$e" else "id=$id"
         val playUrl = "$base/api/play?$query"
         val subsUrl = "$base/api/subs?$query"
-        val reqHeaders = mapOf("Accept" to "application/json")
-        val streamHeaders = mapOf("Referer" to "$base/", "Origin" to base)
+        val streamHeaders = mapOf(
+            "User-Agent" to BROWSER_UA,
+            "Referer" to "$base/",
+            "Origin" to base
+        )
 
         val responses = listOf(playUrl, subsUrl).amap { u ->
             u to try {
-                app.get(u, referer = "$base/title/$id/", headers = reqHeaders, timeout = 15).text
+                fetchTextWithRetry(u, "$base/title/$id/", JSON_HEADERS)
             } catch (_: Throwable) {
                 ""
             }
