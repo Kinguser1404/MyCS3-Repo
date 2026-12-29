@@ -1,19 +1,24 @@
-# MyCS3-Repo
+# MyCS3 Repo
 
-Unified CloudStream 3 plugin repository combining:
+Unified CloudStream 3 repository containing standalone custom plugins with **isolated internal extractors** (no global `registerExtractorAPI` collisions or cross-plugin label hijacking).
 
-- **ExtraFlix (v4)** — `e16.extraflix.mobi` (`/api/search.php` JSON search, `Untouched` HQ/4K Multi-Audio, Tamil Movies category, Pixeldrain `/api/file/` fix + dead 404 skip, isolated extractors)
-- **MoviesHunt Fix (v5)** — `movieshunt.cam` (`/lookup.php` JSON search, `h4`/`h5` AbhiLinks series support, HubCloud/GDFlix Pack extractors, isolated extractors)
+## Repository URL
 
-## Install in CloudStream (Mobile / Android TV)
+```text
+https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/repo.json
+```
 
-1. Remove the old separate repos (`ExtraFlix Repo` / `MoviesHunt Fix`) if you want a single clean entry (optional, remove old plugin installs first to avoid duplicate entries).
-2. Open **CloudStream** → **Settings** → **Extensions** → **Add repository**.
-3. Enter:
-   - **Name:** `MyCS3 Repo`
-   - **Repository URL:**
-     ```text
-     https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/repo.json
-     ```
-4. Tap **Add**, open **MyCS3 Repo**, and install **ExtraFlix (v4)** and **MoviesHunt Fix (v5)**.
-5. Both use `language = "en"` and isolated internal extractors, so they appear side by side without label conflicts.
+## Included Plugins
+
+| Plugin | Version | Source | Highlights |
+| --- | --- | --- | --- |
+| **ExtraFlix** | v4 | `e16.extraflix.mobi` | Pixeldrain `/api/file/<id>?download` fix + dead 404 skip, Untouched HQ/4K Multi-Audio, Tamil Movies category, isolated extractors |
+| **MoviesHunt Fix** | v5 | `movieshunt.cam` | Isolated extractors, `lookup.php` JSON search, `h4`/`h5` AbhiLinks series, HubCloud/GDFlix pack support |
+| **Movies4u** | v1 | `movies4u.fan` | Tamil, Multi-Audio, Dual Audio, Hindi, Hollywood, South Indian, 4K & Web Series (`mdrive.mom`), isolated HubCloud (`/box/` & `/drive/`), HubDrive, GDFlix, and live Pixeldrain extraction |
+
+## Install in CloudStream 3
+
+1. Open **CloudStream** → **Settings** → **Extensions** → **Add repository**.
+2. Paste:
+   `https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/repo.json`
+3. Open **MyCS3 Repo** and install/update **ExtraFlix**, **MoviesHunt Fix**, and **Movies4u**.

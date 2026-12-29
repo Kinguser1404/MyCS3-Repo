@@ -1,2 +1,2 @@
 rootProject.name = "MyCS3Repo"
-include("ExtraFlix", "MoviesHuntFix")
+include("ExtraFlix", "MoviesHuntFix", "Movies4u")

@@ -43,5 +43,27 @@
     "iconUrl": "https://movieshunt.cam/wp-content/uploads/2024/11/favicon-icon.png",
     "apiVersion": 1,
     "fileHash": "sha256-97f97160ed0cc63ae2d8ac48c009b255013a3a44e3b3a284fe915f0b40383064"
+  },
+  {
+    "url": "https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/Movies4u.cs3",
+    "status": 1,
+    "version": 1,
+    "name": "Movies4u",
+    "internalName": "Movies4u",
+    "authors": [
+      "Custom"
+    ],
+    "description": "Movies4u (movies4u.fan) \u2014 Tamil, Multi-Audio, Dual Audio, Hindi, Hollywood, South Indian, 4K & Web Series. Isolated HubCloud (/box/ & /drive/), HubDrive, GDFlix, and live Pixeldrain extraction.",
+    "fileSize": 44722,
+    "repositoryUrl": "https://github.com/Kinguser1404/MyCS3-Repo",
+    "language": "en",
+    "tvTypes": [
+      "Movie",
+      "TvSeries",
+      "Anime"
+    ],
+    "iconUrl": "https://movies4u.fan/wp-content/uploads/2025/09/cropped-faviconV2-300x300.png",
+    "apiVersion": 1,
+    "fileHash": "sha256-0e62172886ad14d1f9c47379aabd7807c790781ccbd2bf0f36d7bbe53b6cfb6d"
   }
 ]
