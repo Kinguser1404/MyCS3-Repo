@@ -554,9 +554,10 @@ class TenBitClub : MainAPI() {
         val plot = doc.selectFirst("div.wp-content > p")?.text()?.trim()
             ?.ifBlank { doc.selectFirst("meta[name=description]")?.attr("content")?.trim() }
 
-        val rating = doc.selectFirst("span.dt_rating_vgs, meta[itemprop=ratingValue]")?.let { el ->
-            (if (el.tagName() == "meta") el.attr("content") else el.text()).trim().toDoubleOrNull()
-        }
+        val ratingEl: Element? = doc.selectFirst("span.dt_rating_vgs, meta[itemprop=ratingValue]")
+        val rating = if (ratingEl != null) {
+            (if (ratingEl.tagName() == "meta") ratingEl.attr("content") else ratingEl.text()).trim().toDoubleOrNull()
+        } else null
 
         val defaultSeason = seasonRegex.find(rawTitle)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 1
         val isSeriesPage = pageUrl.contains("/tvshows/") || doc.selectFirst("#cinestream-series-downloads") != null
