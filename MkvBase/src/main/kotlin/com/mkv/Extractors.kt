@@ -61,6 +61,7 @@ private fun extractStreamTags(fileName: String): String {
         fileName.contains("KAN", true) || fileName.contains("Kannada", true) -> parts.add("KAN")
         fileName.contains("Hindi", true) || fileName.contains("HIN", true) -> parts.add("HIN")
     }
+    MkvBaseLogic.extractEpisodeTagLabel(fileName)?.let { parts.add(it) }
     return if (parts.isNotEmpty()) " [${parts.joinToString(" ")}]" else ""
 }
 
@@ -144,7 +145,9 @@ suspend fun resolveMkvMirror(
     url: String,
     referer: String?,
     subtitleCallback: (SubtitleFile) -> Unit,
-    callback: (ExtractorLink) -> Unit
+    callback: (ExtractorLink) -> Unit,
+    targetSeason: Int? = null,
+    targetEpisode: Int? = null
 ): Boolean {
     val clean = url.trim()
     if (clean.isEmpty() || isIgnoredLink(clean)) return false
@@ -158,22 +161,28 @@ suspend fun resolveMkvMirror(
     return try {
         when {
             lower.contains("hubdrive.") -> {
-                internalHubDrive.getUrl(clean, referer, subtitleCallback, trackingCallback)
+                internalHubDrive.getForEpisode(clean, referer, subtitleCallback, trackingCallback, targetSeason, targetEpisode)
                 beforeCount.get()
             }
             lower.contains("hubcloud.") || lower.contains("vcloud.") -> {
-                internalHubCloud.getUrl(clean, referer, subtitleCallback, trackingCallback)
+                internalHubCloud.getForEpisode(clean, referer, subtitleCallback, trackingCallback, targetSeason, targetEpisode)
                 beforeCount.get()
             }
             lower.contains("gdflix.") || lower.contains("gdlink.") -> {
-                internalGDFlix.getUrl(clean, referer, subtitleCallback, trackingCallback)
+                internalGDFlix.getForEpisode(clean, referer, subtitleCallback, trackingCallback, targetSeason, targetEpisode)
                 beforeCount.get()
             }
             isDirectVideoUrl(clean) && !isActualArchiveUrl(clean) -> {
+                if (targetSeason != null && targetEpisode != null) {
+                    val decodedName = try { java.net.URLDecoder.decode(clean.substringAfterLast("/").substringBefore("?"), "UTF-8") } catch (_: Throwable) { clean }
+                    if (MkvBaseLogic.matchEpisodeTag(decodedName, targetSeason, targetEpisode) == MkvBaseLogic.EpisodeMatch.MISMATCH) {
+                        return false
+                    }
+                }
                 trackingCallback.invoke(
                     newExtractorLink(
                         source = "MkvBase",
-                        name = "MkvBase [Direct]",
+                        name = "MkvBase${extractStreamTags(clean)} [Direct]",
                         url = clean,
                         type = ExtractorLinkType.VIDEO
                     ) {
@@ -201,6 +210,17 @@ open class HubDrive : ExtractorApi() {
         subtitleCallback: (SubtitleFile) -> Unit,
         callback: (ExtractorLink) -> Unit
     ) {
+        getForEpisode(url, referer, subtitleCallback, callback, null, null)
+    }
+
+    suspend fun getForEpisode(
+        url: String,
+        referer: String?,
+        subtitleCallback: (SubtitleFile) -> Unit,
+        callback: (ExtractorLink) -> Unit,
+        targetSeason: Int?,
+        targetEpisode: Int?
+    ) {
         val base = extractBaseUrl(url)
         val res = try {
             app.get(url, referer = referer ?: "$base/")
@@ -223,7 +243,7 @@ open class HubDrive : ExtractorApi() {
 
         for (target in targets) {
             try {
-                resolveMkvMirror(target, res.url.ifBlank { url }, subtitleCallback, callback)
+                resolveMkvMirror(target, res.url.ifBlank { url }, subtitleCallback, callback, targetSeason, targetEpisode)
             } catch (_: Throwable) {
             }
         }
@@ -266,8 +286,19 @@ open class HubCloud : ExtractorApi() {
         subtitleCallback: (SubtitleFile) -> Unit,
         callback: (ExtractorLink) -> Unit
     ) {
+        getForEpisode(url, referer, subtitleCallback, callback, null, null)
+    }
+
+    suspend fun getForEpisode(
+        url: String,
+        referer: String?,
+        subtitleCallback: (SubtitleFile) -> Unit,
+        callback: (ExtractorLink) -> Unit,
+        targetSeason: Int?,
+        targetEpisode: Int?
+    ) {
         val visited = Collections.synchronizedSet(mutableSetOf<String>())
-        extractRecursive(url, referer, subtitleCallback, callback, visited, depth = 0)
+        extractRecursive(url, referer, subtitleCallback, callback, visited, depth = 0, targetSeason, targetEpisode, fromPack = false)
     }
 
     private suspend fun extractRecursive(
@@ -276,7 +307,10 @@ open class HubCloud : ExtractorApi() {
         subtitleCallback: (SubtitleFile) -> Unit,
         callback: (ExtractorLink) -> Unit,
         visited: MutableSet<String>,
-        depth: Int
+        depth: Int,
+        targetSeason: Int?,
+        targetEpisode: Int?,
+        fromPack: Boolean
     ) {
         if (depth > 3 || !visited.add(urlDedupeKey(url))) return
         val pageBase = extractBaseUrl(url)
@@ -295,18 +329,45 @@ open class HubCloud : ExtractorApi() {
                 null
             } ?: return
 
+            val candidates = mutableListOf<Pair<String, MkvBaseLogic.EpisodeMatch>>()
             for (i in 0 until files.length()) {
                 val f = files.optJSONObject(i) ?: continue
                 val shareId = f.optString("share_id").trim()
                 if (shareId.isEmpty()) continue
+                val entryName = listOf("name", "title", "filename", "file_name", "label")
+                    .map { f.optString(it).trim() }
+                    .firstOrNull { it.isNotEmpty() }
+                    .orEmpty()
+                val match = if (targetSeason != null && targetEpisode != null) {
+                    MkvBaseLogic.matchEpisodeTag(entryName, targetSeason, targetEpisode)
+                } else {
+                    MkvBaseLogic.EpisodeMatch.MATCH
+                }
+                if (match != MkvBaseLogic.EpisodeMatch.MISMATCH) {
+                    candidates.add("$resolvedBase/video/$shareId" to match)
+                }
+            }
+
+            // Prefer entries whose pack metadata explicitly matches the target episode
+            val matchedOnly = candidates.filter { it.second == MkvBaseLogic.EpisodeMatch.MATCH }
+            val toFetch = if (targetSeason != null && targetEpisode != null && matchedOnly.isNotEmpty()) {
+                matchedOnly
+            } else {
+                candidates
+            }
+
+            for ((entryUrl, _) in toFetch) {
                 try {
                     extractRecursive(
-                        "$resolvedBase/video/$shareId",
+                        entryUrl,
                         packRes.url.ifBlank { url },
                         subtitleCallback,
                         callback,
                         visited,
-                        depth + 1
+                        depth + 1,
+                        targetSeason,
+                        targetEpisode,
+                        fromPack = true
                     )
                 } catch (_: Throwable) {
                 }
@@ -373,6 +434,14 @@ open class HubCloud : ExtractorApi() {
         val step2Base = extractBaseUrl(step2Url)
         val step2Host = extractHost(step2Url)
         val header = step2Doc.select("div.card-header").text().trim()
+        if (targetSeason != null && targetEpisode != null && header.isNotBlank()) {
+            val headerMatch = MkvBaseLogic.matchEpisodeTag(header, targetSeason, targetEpisode)
+            if (headerMatch == MkvBaseLogic.EpisodeMatch.MISMATCH ||
+                (fromPack && headerMatch == MkvBaseLogic.EpisodeMatch.UNKNOWN)
+            ) {
+                return
+            }
+        }
         val size = step2Doc.select("i#size").text().trim()
         val quality = parseQuality(header)
         val metaTag = extractStreamTags(header)
@@ -545,7 +614,7 @@ open class HubCloud : ExtractorApi() {
                 linkHost.isNotEmpty() && linkHost != step2Host && !link.contains("hubcloud.", true) && !link.contains("vcloud.", true) -> {
                     if (link.contains("gdflix.", true) || link.contains("gdlink.", true)) {
                         try {
-                            resolveMkvMirror(link, step2Url, subtitleCallback, callback)
+                            resolveMkvMirror(link, step2Url, subtitleCallback, callback, targetSeason, targetEpisode)
                         } catch (_: Throwable) {
                         }
                     }
@@ -586,8 +655,19 @@ open class GDFlix : ExtractorApi() {
         subtitleCallback: (SubtitleFile) -> Unit,
         callback: (ExtractorLink) -> Unit
     ) {
+        getForEpisode(url, referer, subtitleCallback, callback, null, null)
+    }
+
+    suspend fun getForEpisode(
+        url: String,
+        referer: String?,
+        subtitleCallback: (SubtitleFile) -> Unit,
+        callback: (ExtractorLink) -> Unit,
+        targetSeason: Int?,
+        targetEpisode: Int?
+    ) {
         val visited = Collections.synchronizedSet(mutableSetOf<String>())
-        extractRecursive(url, referer, subtitleCallback, callback, visited, depth = 0)
+        extractRecursive(url, referer, subtitleCallback, callback, visited, depth = 0, targetSeason, targetEpisode, fromPack = false)
     }
 
     private suspend fun extractRecursive(
@@ -596,7 +676,10 @@ open class GDFlix : ExtractorApi() {
         subtitleCallback: (SubtitleFile) -> Unit,
         callback: (ExtractorLink) -> Unit,
         visited: MutableSet<String>,
-        depth: Int
+        depth: Int,
+        targetSeason: Int?,
+        targetEpisode: Int?,
+        fromPack: Boolean
     ) {
         if (depth > 3 || !visited.add(urlDedupeKey(url))) return
         val initialBase = extractBaseUrl(url)
@@ -612,14 +695,50 @@ open class GDFlix : ExtractorApi() {
         val doc = res.document
 
         if (resolvedUrl.contains("/pack/", ignoreCase = true) || url.contains("/pack/", ignoreCase = true)) {
-            val fileLinks = doc.select("a[href*=/file/]").mapNotNull { el ->
+            val candidates = mutableListOf<Pair<String, MkvBaseLogic.EpisodeMatch>>()
+            val seen = mutableSetOf<String>()
+            for (el in doc.select("a[href*=/file/]")) {
                 val href = el.attr("href").trim()
-                if (href.isEmpty() || isIgnoredLink(href)) null
-                else resolveHref(href, baseUrl)
-            }.distinct()
-            for (fileUrl in fileLinks) {
+                if (href.isEmpty() || isIgnoredLink(href)) continue
+                val absUrl = resolveHref(href, baseUrl)
+                if (!seen.add(urlDedupeKey(absUrl))) continue
+
+                val labelText = el.text().trim()
+                    .ifBlank { el.parent()?.text()?.trim().orEmpty() }
+                val rowText = el.closest("li, tr, div.list-group-item")?.text()?.trim().orEmpty()
+                val match = if (targetSeason != null && targetEpisode != null) {
+                    val m1 = MkvBaseLogic.matchEpisodeTag(labelText, targetSeason, targetEpisode)
+                    if (m1 != MkvBaseLogic.EpisodeMatch.UNKNOWN) m1
+                    else MkvBaseLogic.matchEpisodeTag(rowText, targetSeason, targetEpisode)
+                } else {
+                    MkvBaseLogic.EpisodeMatch.MATCH
+                }
+                if (match != MkvBaseLogic.EpisodeMatch.MISMATCH) {
+                    candidates.add(absUrl to match)
+                }
+            }
+
+            // Prefer entries whose pack row explicitly matches the target episode
+            val matchedOnly = candidates.filter { it.second == MkvBaseLogic.EpisodeMatch.MATCH }
+            val toFetch = if (targetSeason != null && targetEpisode != null && matchedOnly.isNotEmpty()) {
+                matchedOnly
+            } else {
+                candidates
+            }
+
+            for ((fileUrl, _) in toFetch) {
                 try {
-                    extractRecursive(fileUrl, resolvedUrl, subtitleCallback, callback, visited, depth + 1)
+                    extractRecursive(
+                        fileUrl,
+                        resolvedUrl,
+                        subtitleCallback,
+                        callback,
+                        visited,
+                        depth + 1,
+                        targetSeason,
+                        targetEpisode,
+                        fromPack = true
+                    )
                 } catch (_: Throwable) {
                 }
             }
@@ -630,6 +749,14 @@ open class GDFlix : ExtractorApi() {
             .text()
             .substringAfter("Name :", "")
             .trim()
+        if (targetSeason != null && targetEpisode != null && fileName.isNotBlank()) {
+            val fileMatch = MkvBaseLogic.matchEpisodeTag(fileName, targetSeason, targetEpisode)
+            if (fileMatch == MkvBaseLogic.EpisodeMatch.MISMATCH ||
+                (fromPack && fileMatch == MkvBaseLogic.EpisodeMatch.UNKNOWN)
+            ) {
+                return
+            }
+        }
         val fileSize = doc.select("ul > li.list-group-item:contains(Size)")
             .text()
             .substringAfter("Size :", "")
@@ -780,7 +907,7 @@ open class GDFlix : ExtractorApi() {
                 linkHost.isNotEmpty() && linkHost != resolvedHost && !link.contains("gdflix.", true) && !link.contains("gdlink.", true) -> {
                     if (link.contains("hubcloud.", true) || link.contains("vcloud.", true) || link.contains("hubdrive.", true)) {
                         try {
-                            resolveMkvMirror(link, resolvedUrl, subtitleCallback, callback)
+                            resolveMkvMirror(link, resolvedUrl, subtitleCallback, callback, targetSeason, targetEpisode)
                         } catch (_: Throwable) {
                         }
                     }

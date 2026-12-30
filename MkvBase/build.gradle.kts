@@ -1,11 +1,11 @@
-version = 2
+version = 3
 
 android {
     namespace = "com.mkv"
 }
 
 cloudstream {
-    description = "MkvBase v2 (mkvbase.site) — Isolated internal extractors (HubCloud/VCloud/GDFlix/HubDrive), remote domains.json + dead-host blocklist, safe cookie/URL decoding, optimized PoW, fixed sequel/year/multi-episode matching."
+    description = "MkvBase v3 (mkvbase.site) — Strict target-episode filtering inside packs & file headers (fixes wrong episodes like E50-E68 playing), episode tag labels, isolated extractors, domains.json."
     authors = listOf("CustomFix")
     status = 1
     tvTypes = listOf("Movie", "TvSeries")

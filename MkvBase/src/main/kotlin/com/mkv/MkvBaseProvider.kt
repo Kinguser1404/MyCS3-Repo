@@ -134,24 +134,188 @@ internal object MkvBaseLogic {
         return nearYear.mapNotNull { it.url?.trim() }.distinct()
     }
 
-    private fun containsEpisodeInRangeOrList(releaseTitle: String, season: Int, episode: Int): Boolean {
-        val rangeRegex = Regex(
-            """(?i)\bs0?$season[\s._-]*e0?(\d{1,3})\s*(?:-|to)\s*e?0?(\d{1,3})\b"""
-        )
-        for (match in rangeRegex.findAll(releaseTitle)) {
-            val start = match.groupValues[1].toIntOrNull() ?: continue
-            val end = match.groupValues[2].toIntOrNull() ?: continue
-            if (episode in start..end) return true
+    enum class EpisodeMatch { MATCH, MISMATCH, UNKNOWN }
+
+    data class SeriesLinkBuckets(
+        val exactSingleUrls: List<String>,
+        val packOrRangeUrls: List<String>
+    )
+
+    private val RANGE_WITH_SEASON_REGEX = Regex(
+        """(?i)\bs0?(\d{1,2})[\s._-]*e(?:p(?:isode)?)?[\s._-]*0?(\d{1,3})\s*(?:-|to)\s*(?:e(?:p(?:isode)?)?[\s._-]*)?0?(\d{1,3})\b"""
+    )
+    private val RANGE_BARE_EP_REGEX = Regex(
+        """(?i)\b(?:ep(?:isode)?|e)[\s._-]*0?(\d{1,3})\s*(?:-|to)\s*(?:e(?:p(?:isode)?)?[\s._-]*)?0?(\d{1,3})\b"""
+    )
+    private val MULTI_BLOCK_REGEX = Regex("""(?i)\bs0?(\d{1,2})((?:[\s._&-]*e(?:p(?:isode)?)?[\s._-]*0?\d{1,3})+)""")
+    private val EP_NUM_IN_BLOCK_REGEX = Regex("""(?i)e(?:p(?:isode)?)?[\s._-]*0?(\d{1,3})\b""")
+    private val CONCAT_EP_NUM_REGEX = Regex("""(?i)e0?(\d{1,3})""")
+    private val S_X_E_REGEX = Regex("""(?i)\b0?(\d{1,2})x0?(\d{1,3})\b""")
+    private val SEASON_WORD_EP_REGEX = Regex("""(?i)\bseason[\s._-]*0?(\d{1,2})[\s._-]*(?:episode|ep)[\s._-]*0?(\d{1,3})\b""")
+    private val BARE_EP_ONLY_REGEX = Regex("""(?i)\b(?:ep(?:isode)?[\s._-]*|e)0?(\d{1,3})(?![0-9pPkK])\b""")
+    private val ANY_SEASON_NUM_REGEX = Regex("""(?i)\b(?:s|season[\s._-]*)0?(\d{1,2})(?=[\s._-]*(?:e|ep|episode)\d|\b)""")
+    private val ANY_EP_INDICATOR_REGEX = Regex(
+        """(?i)(?:\bs0?\d{1,2}[\s._-]*(?:e|ep|episode)[\s._-]*\d{1,3}|\b\d{1,2}x\d{1,3}\b|\b(?:episode|ep)[\s._-]*\d{1,3}\b|\be0?\d{1,3}(?![0-9pPkK])\b)"""
+    )
+
+    fun extractEpisodeTagLabel(text: String): String? {
+        val m1 = Regex("""(?i)\bs0?(\d{1,2})[\s._-]*e0?(\d{1,3})\b""").find(text)
+        if (m1 != null) {
+            val s = m1.groupValues[1].padStart(2, '0')
+            val e = m1.groupValues[2].padStart(2, '0')
+            return "S${s}E$e"
         }
-        // Handle concatenated multi-episode tags like S01E01E02 or S01E01-E02-E03
-        val multiBlockRegex = Regex("""(?i)\bs0?$season((?:[\s._&-]*e0?\d{1,3})+)""")
-        val epNumRegex = Regex("""(?i)e0?(\d{1,3})""")
-        for (block in multiBlockRegex.findAll(releaseTitle)) {
-            val nums = epNumRegex.findAll(block.groupValues[1])
-                .mapNotNull { it.groupValues[1].toIntOrNull() }
-            if (nums.any { it == episode }) return true
+        val m2 = SEASON_WORD_EP_REGEX.find(text)
+        if (m2 != null) {
+            val s = m2.groupValues[1].padStart(2, '0')
+            val e = m2.groupValues[2].padStart(2, '0')
+            return "S${s}E$e"
+        }
+        val m3 = S_X_E_REGEX.find(text)
+        if (m3 != null) {
+            val s = m3.groupValues[1].padStart(2, '0')
+            val e = m3.groupValues[2].padStart(2, '0')
+            return "S${s}E$e"
+        }
+        val m4 = Regex("""(?i)\b(?:episode|ep)[\s._-]*0?(\d{1,3})\b""").find(text)
+        if (m4 != null) {
+            return "E${m4.groupValues[1].padStart(2, '0')}"
+        }
+        val m5 = Regex("""(?i)(?:^|[\s._(\[-])e0?(\d{1,3})(?=[\s._)\]-]|$)""").find(text)
+        if (m5 != null) {
+            return "E${m5.groupValues[1].padStart(2, '0')}"
+        }
+        return null
+    }
+
+    /**
+     * Classifies whether a filename or title matches (targetSeason, targetEpisode).
+     * Returns MATCH, MISMATCH (explicitly identifies a different episode/season),
+     * or UNKNOWN (no episode identifier found in text).
+     */
+    fun matchEpisodeTag(text: String, targetSeason: Int, targetEpisode: Int): EpisodeMatch {
+        if (text.isBlank()) return EpisodeMatch.UNKNOWN
+
+        val seasonsInText = ANY_SEASON_NUM_REGEX.findAll(text)
+            .mapNotNull { it.groupValues[1].toIntOrNull() }
+            .toSet()
+        val hasConflictingSeason = seasonsInText.isNotEmpty() && targetSeason !in seasonsInText
+
+        // 1. Season+Episode range (e.g. S01E50-E68, S01 Ep 50-68)
+        var sawAnyEpisodeSignal = false
+        for (m in RANGE_WITH_SEASON_REGEX.findAll(text)) {
+            sawAnyEpisodeSignal = true
+            val s = m.groupValues[1].toIntOrNull() ?: continue
+            val start = m.groupValues[2].toIntOrNull() ?: continue
+            val end = m.groupValues[3].toIntOrNull() ?: continue
+            if (s == targetSeason && targetEpisode in start..end) return EpisodeMatch.MATCH
+        }
+
+        // 2. Concatenated/list episodes with season (e.g. S01E68, S01E01E02, S01 Ep 68)
+        for (m in MULTI_BLOCK_REGEX.findAll(text)) {
+            sawAnyEpisodeSignal = true
+            val s = m.groupValues[1].toIntOrNull() ?: continue
+            val block = m.groupValues[2]
+            val nums = if (block.contains("ep", ignoreCase = true)) {
+                EP_NUM_IN_BLOCK_REGEX.findAll(block).mapNotNull { it.groupValues[1].toIntOrNull() }.toList()
+            } else {
+                CONCAT_EP_NUM_REGEX.findAll(block).mapNotNull { it.groupValues[1].toIntOrNull() }.toList()
+            }
+            if (s == targetSeason && targetEpisode in nums) return EpisodeMatch.MATCH
+        }
+
+        // 3. Season X Episode Y (e.g. Season 1 Episode 68)
+        for (m in SEASON_WORD_EP_REGEX.findAll(text)) {
+            sawAnyEpisodeSignal = true
+            val s = m.groupValues[1].toIntOrNull() ?: continue
+            val e = m.groupValues[2].toIntOrNull() ?: continue
+            if (s == targetSeason && e == targetEpisode) return EpisodeMatch.MATCH
+        }
+
+        // 4. 1x68 notation
+        for (m in S_X_E_REGEX.findAll(text)) {
+            sawAnyEpisodeSignal = true
+            val s = m.groupValues[1].toIntOrNull() ?: continue
+            val e = m.groupValues[2].toIntOrNull() ?: continue
+            if (s == targetSeason && e == targetEpisode) return EpisodeMatch.MATCH
+        }
+
+        if (sawAnyEpisodeSignal) return EpisodeMatch.MISMATCH
+
+        // 5. Bare episode range (e.g. Ep 50-68, E50-E68)
+        val bareRanges = RANGE_BARE_EP_REGEX.findAll(text).toList()
+        if (bareRanges.isNotEmpty()) {
+            if (hasConflictingSeason) return EpisodeMatch.MISMATCH
+            for (m in bareRanges) {
+                val start = m.groupValues[1].toIntOrNull() ?: continue
+                val end = m.groupValues[2].toIntOrNull() ?: continue
+                if (targetEpisode in start..end) return EpisodeMatch.MATCH
+            }
+            return EpisodeMatch.MISMATCH
+        }
+
+        // 6. Bare episode number (e.g. Ep 68, Episode 68, E68)
+        val bareMatches = BARE_EP_ONLY_REGEX.findAll(text).toList()
+        if (bareMatches.isNotEmpty()) {
+            if (hasConflictingSeason) return EpisodeMatch.MISMATCH
+            val epNums = bareMatches.mapNotNull { it.groupValues[1].toIntOrNull() }.toSet()
+            return if (targetEpisode in epNums) EpisodeMatch.MATCH else EpisodeMatch.MISMATCH
+        }
+
+        return if (hasConflictingSeason) EpisodeMatch.MISMATCH else EpisodeMatch.UNKNOWN
+    }
+
+    private fun isPackOrMultiEpisode(rawTitle: String, url: String): Boolean {
+        val lowerUrl = url.lowercase(Locale.ROOT)
+        if (lowerUrl.contains("/pack/") || lowerUrl.contains("/video/packs/")) return true
+        if (RANGE_WITH_SEASON_REGEX.containsMatchIn(rawTitle) || RANGE_BARE_EP_REGEX.containsMatchIn(rawTitle)) {
+            return true
+        }
+        val multiBlock = MULTI_BLOCK_REGEX.find(rawTitle)
+        if (multiBlock != null) {
+            val block = multiBlock.groupValues[2]
+            val count = if (block.contains("ep", ignoreCase = true)) {
+                EP_NUM_IN_BLOCK_REGEX.findAll(block).count()
+            } else {
+                CONCAT_EP_NUM_REGEX.findAll(block).count()
+            }
+            if (count > 1) return true
         }
         return false
+    }
+
+    fun bucketSeriesLinks(
+        items: List<MkvBaseProvider.MkvLinkItem>,
+        cleanTitle: String,
+        season: Int,
+        episode: Int
+    ): SeriesLinkBuckets {
+        val seasonRegex = Regex("""(?i)\b(?:s0?$season|season[\s._-]*0?$season)\b""")
+        val exactSingle = mutableListOf<String>()
+        val packsOrRanges = mutableListOf<String>()
+
+        for (item in items) {
+            val rawTitle = item.title.orEmpty()
+            val url = item.url?.trim().orEmpty()
+            if (isDisabledHost(url) || !matchesAllTitleWords(rawTitle, cleanTitle)) continue
+
+            val match = matchEpisodeTag(rawTitle, season, episode)
+            if (match == EpisodeMatch.MISMATCH) continue
+
+            val packOrRange = isPackOrMultiEpisode(rawTitle, url)
+            when {
+                match == EpisodeMatch.MATCH && !packOrRange -> exactSingle.add(url)
+                match == EpisodeMatch.MATCH && packOrRange -> packsOrRanges.add(url)
+                // Only treat as a season pack if NO single-episode indicator (Ep 50, Episode 55, S01E50, etc.) is present
+                match == EpisodeMatch.UNKNOWN &&
+                    seasonRegex.containsMatchIn(rawTitle) &&
+                    !ANY_EP_INDICATOR_REGEX.containsMatchIn(rawTitle) -> packsOrRanges.add(url)
+            }
+        }
+        return SeriesLinkBuckets(
+            exactSingleUrls = exactSingle.distinct(),
+            packOrRangeUrls = packsOrRanges.distinct()
+        )
     }
 
     fun filterSeriesLinks(
@@ -160,34 +324,8 @@ internal object MkvBaseLogic {
         season: Int,
         episode: Int
     ): List<String> {
-        val sNum = season.toString()
-        val eNum = episode.toString()
-        val explicitSeasonEpRegex = Regex(
-            """(?i)(?:\b${sNum}x0?$eNum\b|\bseason[\s._-]*0?$sNum[\s._-]*episode[\s._-]*0?$eNum\b)"""
-        )
-        val bareEpRegex = Regex("""(?i)\bep(?:isode)?[\s._-]*0?$eNum\b""")
-        val anySeasonNumRegex = Regex("""(?i)\b(?:s|season[\s._-]*)0?(\d{1,2})(?=[\s._-]*e\d|\b)""")
-        val seasonRegex = Regex("""(?i)\b(?:s0?$sNum|season[\s._-]*0?$sNum)\b""")
-        val singleEpTagRegex = Regex("""(?i)(?:\bs0?$sNum[\s._-]*e\d{1,3}|\b${sNum}x\d{1,3}\b)""")
-
-        val matched = items.filter { item ->
-            val rawTitle = item.title.orEmpty()
-            val url = item.url.orEmpty()
-            if (isDisabledHost(url) || !matchesAllTitleWords(rawTitle, cleanTitle)) {
-                return@filter false
-            }
-            val seasonsInTitle = anySeasonNumRegex.findAll(rawTitle)
-                .mapNotNull { it.groupValues[1].toIntOrNull() }
-                .toSet()
-            val hasConflictingSeason = seasonsInTitle.isNotEmpty() && season !in seasonsInTitle
-            val isExactEpisode = explicitSeasonEpRegex.containsMatchIn(rawTitle) ||
-                containsEpisodeInRangeOrList(rawTitle, season, episode) ||
-                (!hasConflictingSeason && bareEpRegex.containsMatchIn(rawTitle))
-            val isSeasonPack = seasonRegex.containsMatchIn(rawTitle) &&
-                !singleEpTagRegex.containsMatchIn(rawTitle)
-            isExactEpisode || isSeasonPack
-        }
-        return matched.mapNotNull { it.url?.trim() }.distinct()
+        val buckets = bucketSeriesLinks(items, cleanTitle, season, episode)
+        return (buckets.exactSingleUrls + buckets.packOrRangeUrls).distinct()
     }
 
     fun safeUrlDecode(value: String?): String {
@@ -711,7 +849,7 @@ class MkvBaseProvider : MainAPI() {
         val cleanTitle = MkvBaseLogic.sanitizeTitle(loadData.title)
         if (cleanTitle.isBlank()) return false
 
-        val matchedUrls = if (loadData.mode == "series") {
+        if (loadData.mode == "series") {
             val s = loadData.season ?: 1
             val e = loadData.episode ?: 1
             val sPad = s.toString().padStart(2, '0')
@@ -719,35 +857,63 @@ class MkvBaseProvider : MainAPI() {
 
             val epResults = queryMkvBaseApi("$cleanTitle S${sPad}E$ePad")
             var combined = epResults
-            var filtered = MkvBaseLogic.filterSeriesLinks(combined, cleanTitle, s, e)
+            var buckets = MkvBaseLogic.bucketSeriesLinks(combined, cleanTitle, s, e)
 
-            if (filtered.size < 2) {
+            // Only widen search to season/range packs when no exact single-episode link was found
+            if (buckets.exactSingleUrls.isEmpty()) {
                 val packResults = queryMkvBaseApi("$cleanTitle S$sPad")
                 combined = (combined + packResults).distinctBy { it.url }
-                filtered = MkvBaseLogic.filterSeriesLinks(combined, cleanTitle, s, e)
+                buckets = MkvBaseLogic.bucketSeriesLinks(combined, cleanTitle, s, e)
             }
 
-            if (filtered.isEmpty()) {
+            if (buckets.exactSingleUrls.isEmpty() && buckets.packOrRangeUrls.isEmpty()) {
                 val seasonWordResults = queryMkvBaseApi("$cleanTitle Season $s")
                 combined = (combined + seasonWordResults).distinctBy { it.url }
-                filtered = MkvBaseLogic.filterSeriesLinks(combined, cleanTitle, s, e)
+                buckets = MkvBaseLogic.bucketSeriesLinks(combined, cleanTitle, s, e)
             }
 
-            filtered
-        } else {
-            val yearStr = loadData.year?.toString().orEmpty()
-            val primaryQuery = "$cleanTitle $yearStr".trim()
-            val primary = queryMkvBaseApi(primaryQuery)
-            var filtered = MkvBaseLogic.filterMovieLinks(primary, cleanTitle, loadData.year)
-
-            // Fallback whenever filtered links are empty (not only when raw results are empty)
-            if (filtered.isEmpty() && yearStr.isNotEmpty()) {
-                val fallback = queryMkvBaseApi(cleanTitle)
-                val combined = (primary + fallback).distinctBy { it.url }
-                filtered = MkvBaseLogic.filterMovieLinks(combined, cleanTitle, loadData.year)
+            if (buckets.exactSingleUrls.isEmpty() && buckets.packOrRangeUrls.isEmpty()) {
+                val epWordResults = queryMkvBaseApi("$cleanTitle Ep $e")
+                combined = (combined + epWordResults).distinctBy { it.url }
+                buckets = MkvBaseLogic.bucketSeriesLinks(combined, cleanTitle, s, e)
             }
 
-            filtered
+            val foundAny = AtomicBoolean(false)
+            if (buckets.exactSingleUrls.isNotEmpty()) {
+                buckets.exactSingleUrls.amap { hostUrl ->
+                    try {
+                        if (resolveMkvMirror(hostUrl, "$mainUrl/", subtitleCallback, callback, s, e)) {
+                            foundAny.set(true)
+                        }
+                    } catch (_: Throwable) {
+                    }
+                }
+            }
+
+            // Only fall back to season/range packs if exact single-episode links yielded nothing playable
+            if (!foundAny.get() && buckets.packOrRangeUrls.isNotEmpty()) {
+                buckets.packOrRangeUrls.amap { hostUrl ->
+                    try {
+                        if (resolveMkvMirror(hostUrl, "$mainUrl/", subtitleCallback, callback, s, e)) {
+                            foundAny.set(true)
+                        }
+                    } catch (_: Throwable) {
+                    }
+                }
+            }
+            return foundAny.get()
+        }
+
+        val yearStr = loadData.year?.toString().orEmpty()
+        val primaryQuery = "$cleanTitle $yearStr".trim()
+        val primary = queryMkvBaseApi(primaryQuery)
+        var matchedUrls = MkvBaseLogic.filterMovieLinks(primary, cleanTitle, loadData.year)
+
+        // Fallback whenever filtered links are empty (not only when raw results are empty)
+        if (matchedUrls.isEmpty() && yearStr.isNotEmpty()) {
+            val fallback = queryMkvBaseApi(cleanTitle)
+            val combined = (primary + fallback).distinctBy { it.url }
+            matchedUrls = MkvBaseLogic.filterMovieLinks(combined, cleanTitle, loadData.year)
         }
 
         if (matchedUrls.isEmpty()) return false

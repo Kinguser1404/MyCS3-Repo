@@ -240,14 +240,14 @@
   {
     "url": "https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/MkvBase.cs3",
     "status": 1,
-    "version": 2,
+    "version": 3,
     "name": "MkvBase",
     "internalName": "MkvBase",
     "authors": [
       "CustomFix"
     ],
-    "description": "MkvBase v2 (mkvbase.site) \u2014 Isolated internal extractors (HubCloud/VCloud/GDFlix/HubDrive), remote domains.json + dead-host blocklist, safe cookie/URL decoding, optimized PoW, fixed sequel/year/multi-episode matching.",
-    "fileSize": 96262,
+    "description": "MkvBase v3 (mkvbase.site) \u2014 Strict target-episode filtering inside packs & file headers (fixes wrong episodes playing), episode tag labels, isolated extractors, domains.json.",
+    "fileSize": 107477,
     "repositoryUrl": "https://github.com/Kinguser1404/MyCS3-Repo",
     "language": "hi",
     "tvTypes": [
@@ -256,6 +256,6 @@
     ],
     "iconUrl": "https://mkvbase.site/favicon.ico",
     "apiVersion": 1,
-    "fileHash": "sha256-a2555e2b4cd2258be811daac99c05228048324fa5bed9309e70ddbc4a6d4d76a"
+    "fileHash": "sha256-25fb155c8f5406d67d2232003c1ade93a6674ec219bdb6a577de24f824d78a87"
   }
 ]
