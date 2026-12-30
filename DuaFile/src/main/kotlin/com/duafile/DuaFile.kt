@@ -9,6 +9,7 @@ import com.lagradost.cloudstream3.Score
 import com.lagradost.cloudstream3.SearchResponse
 import com.lagradost.cloudstream3.SubtitleFile
 import com.lagradost.cloudstream3.TvType
+import com.lagradost.cloudstream3.amap
 import com.lagradost.cloudstream3.app
 import com.lagradost.cloudstream3.mainPageOf
 import com.lagradost.cloudstream3.newEpisode
@@ -22,8 +23,6 @@ import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.ExtractorLinkType
 import com.lagradost.cloudstream3.utils.Qualities
 import com.lagradost.cloudstream3.utils.newExtractorLink
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import org.json.JSONArray
 import org.json.JSONObject
 import org.jsoup.Jsoup
@@ -422,17 +421,17 @@ class DuaFile : MainAPI() {
         isCasting: Boolean,
         subtitleCallback: (SubtitleFile) -> Unit,
         callback: (ExtractorLink) -> Unit
-    ): Boolean = coroutineScope {
+    ): Boolean {
         ensureRemoteConfig()
         val payload = try {
             JSONObject(data)
         } catch (_: Throwable) {
-            return@coroutineScope false
+            return false
         }
 
         val type = payload.optString("type").ifBlank { "movie" }
         val tmdbId = payload.optString("tmdbId").trim()
-        if (tmdbId.isBlank()) return@coroutineScope false
+        if (tmdbId.isBlank()) return false
         val season = payload.optInt("season", 1)
         val episode = payload.optInt("episode", 1)
 
@@ -448,39 +447,45 @@ class DuaFile : MainAPI() {
             "$SUBTITLE_API/movie/$tmdbId"
         }
 
-        val subsDeferred = async {
-            try {
-                val res = app.get(subUrl, headers = JSON_HEADERS, timeout = 8)
-                if (res.code in 200..299 && res.text.trimStart().startsWith("[")) {
-                    JSONArray(res.text)
-                } else null
-            } catch (_: Throwable) {
-                null
-            }
-        }
-
-        val resolveDeferred = async {
-            for (endpoint in listOf(RESOLVE_PRIMARY, RESOLVE_FALLBACK)) {
+        val results = listOf("subs", "resolve").amap { task ->
+            if (task == "subs") {
                 try {
-                    val res = app.get("$endpoint$resolveQuery", headers = RESOLVE_HEADERS, timeout = 22)
-                    if (res.code in 200..299) {
-                        val json = JSONObject(res.text)
-                        val arr = json.optJSONArray("sources")
-                        if (arr != null && arr.length() > 0) return@async json
-                    }
+                    val res = app.get(subUrl, headers = JSON_HEADERS, timeout = 8)
+                    if (res.code in 200..299 && res.text.trimStart().startsWith("[")) {
+                        task to JSONArray(res.text)
+                    } else null
                 } catch (_: Throwable) {
+                    null
                 }
+            } else {
+                var found: JSONObject? = null
+                for (endpoint in listOf(RESOLVE_PRIMARY, RESOLVE_FALLBACK)) {
+                    try {
+                        val res = app.get("$endpoint$resolveQuery", headers = RESOLVE_HEADERS, timeout = 22)
+                        if (res.code in 200..299) {
+                            val json = JSONObject(res.text)
+                            val arr = json.optJSONArray("sources")
+                            if (arr != null && arr.length() > 0) {
+                                found = json
+                                break
+                            }
+                        }
+                    } catch (_: Throwable) {
+                    }
+                }
+                found?.let { task to it }
             }
-            null
         }
 
-        val externalSubs = subsDeferred.await()
+        val subsArr = results.firstOrNull { it?.first == "subs" }?.second as? JSONArray
+        val resolved = results.firstOrNull { it?.first == "resolve" }?.second as? JSONObject
+
         val seenSubLabels = HashSet<String>()
         var emittedSubs = 0
 
-        if (externalSubs != null) {
+        if (subsArr != null) {
             // Prioritize English first, then other unique languages (cap at 25 to avoid clutter).
-            val ordered = (0 until externalSubs.length()).mapNotNull { externalSubs.optJSONObject(it) }
+            val ordered = (0 until subsArr.length()).mapNotNull { subsArr.optJSONObject(it) }
                 .sortedByDescending { it.optString("label").startsWith("English", ignoreCase = true) }
             for (sub in ordered) {
                 if (emittedSubs >= 25) break
@@ -494,11 +499,11 @@ class DuaFile : MainAPI() {
             }
         }
 
-        val resolved = resolveDeferred.await() ?: return@coroutineScope false
+        val resolvedJson = resolved ?: return false
 
         // Fallback to movilax subtitles only if sub.vdrk.site returned none.
         if (emittedSubs == 0) {
-            val fallbackSubs = resolved.optJSONArray("subtitles")
+            val fallbackSubs = resolvedJson.optJSONArray("subtitles")
             if (fallbackSubs != null) {
                 for (i in 0 until fallbackSubs.length()) {
                     if (emittedSubs >= 25) break
@@ -514,7 +519,7 @@ class DuaFile : MainAPI() {
             }
         }
 
-        val sources = resolved.optJSONArray("sources") ?: return@coroutineScope false
+        val sources = resolvedJson.optJSONArray("sources") ?: return false
         val seenUrls = ConcurrentHashMap.newKeySet<String>()
         var emitted = false
 
@@ -547,6 +552,6 @@ class DuaFile : MainAPI() {
             emitted = true
         }
 
-        emitted
+        return emitted
     }
 }
