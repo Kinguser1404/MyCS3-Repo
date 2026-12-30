@@ -447,38 +447,37 @@ class DuaFile : MainAPI() {
             "$SUBTITLE_API/movie/$tmdbId"
         }
 
-        val results = listOf("subs", "resolve").amap { task ->
-            if (task == "subs") {
-                try {
-                    val res = app.get(subUrl, headers = JSON_HEADERS, timeout = 8)
-                    if (res.code in 200..299 && res.text.trimStart().startsWith("[")) {
-                        task to JSONArray(res.text)
-                    } else null
-                } catch (_: Throwable) {
-                    null
+        val results = listOf("subs", "v1", "v2").amap { task ->
+            when (task) {
+                "subs" -> {
+                    try {
+                        val res = app.get(subUrl, headers = JSON_HEADERS, timeout = 8)
+                        if (res.code in 200..299 && res.text.trimStart().startsWith("[")) {
+                            task to JSONArray(res.text)
+                        } else null
+                    } catch (_: Throwable) {
+                        null
+                    }
                 }
-            } else {
-                var found: JSONObject? = null
-                for (endpoint in listOf(RESOLVE_PRIMARY, RESOLVE_FALLBACK)) {
+                else -> {
+                    val endpoint = if (task == "v1") RESOLVE_PRIMARY else RESOLVE_FALLBACK
                     try {
                         val res = app.get("$endpoint$resolveQuery", headers = RESOLVE_HEADERS, timeout = 22)
                         if (res.code in 200..299) {
                             val json = JSONObject(res.text)
                             val arr = json.optJSONArray("sources")
-                            if (arr != null && arr.length() > 0) {
-                                found = json
-                                break
-                            }
-                        }
+                            if (arr != null && arr.length() > 0) task to json else null
+                        } else null
                     } catch (_: Throwable) {
+                        null
                     }
                 }
-                found?.let { task to it }
             }
         }
 
         val subsArr = results.firstOrNull { it?.first == "subs" }?.second as? JSONArray
-        val resolved = results.firstOrNull { it?.first == "resolve" }?.second as? JSONObject
+        val resolvedJsons = results.filter { it?.first == "v1" || it?.first == "v2" }
+            .mapNotNull { it?.second as? JSONObject }
 
         val seenSubLabels = HashSet<String>()
         var emittedSubs = 0
@@ -499,12 +498,12 @@ class DuaFile : MainAPI() {
             }
         }
 
-        val resolvedJson = resolved ?: return false
+        if (resolvedJsons.isEmpty()) return false
 
         // Fallback to movilax subtitles only if sub.vdrk.site returned none.
         if (emittedSubs == 0) {
-            val fallbackSubs = resolvedJson.optJSONArray("subtitles")
-            if (fallbackSubs != null) {
+            for (rj in resolvedJsons) {
+                val fallbackSubs = rj.optJSONArray("subtitles") ?: continue
                 for (i in 0 until fallbackSubs.length()) {
                     if (emittedSubs >= 25) break
                     val sub = fallbackSubs.optJSONObject(i) ?: continue
@@ -519,29 +518,59 @@ class DuaFile : MainAPI() {
             }
         }
 
-        val sources = resolvedJson.optJSONArray("sources") ?: return false
+        val merged = mutableListOf<JSONObject>()
         val seenUrls = ConcurrentHashMap.newKeySet<String>()
+        for (rj in resolvedJsons) {
+            val sources = rj.optJSONArray("sources") ?: continue
+            for (i in 0 until sources.length()) {
+                val src = sources.optJSONObject(i) ?: continue
+                val streamUrl = src.optString("url").trim()
+                if (!streamUrl.startsWith("http") || isHostDisabled(streamUrl)) continue
+                if (seenUrls.add(streamUrl)) merged.add(src)
+            }
+        }
+
+        if (merged.isEmpty()) return false
+
+        val sorted = merged.sortedWith(
+            compareByDescending<JSONObject> { src -> parseQualityInt(src.optString("quality")) }
+                .thenByDescending { src ->
+                    val lang = src.optString("language").ifBlank { src.optString("lang") }.lowercase()
+                    val q = src.optString("quality").lowercase()
+                    when {
+                        lang.contains("tamil") || q.contains("tamil") -> 3
+                        lang.contains("multi") || q.contains("multi") -> 2
+                        lang.contains("english") || lang.contains("original") -> 1
+                        else -> 0
+                    }
+                }
+        )
+
         var emitted = false
-
-        for (i in 0 until sources.length()) {
-            val src = sources.optJSONObject(i) ?: continue
+        for (src in sorted) {
             val streamUrl = src.optString("url").trim()
-            if (!streamUrl.startsWith("http") || isHostDisabled(streamUrl)) continue
-            if (!seenUrls.add(streamUrl)) continue
-
             val provider = src.optString("provider")
                 .ifBlank { src.optString("server") }
                 .ifBlank { src.optString("label") }
                 .trim()
                 .ifBlank { "Server" }
             val qualityLabel = src.optString("quality").trim().ifBlank { "Auto" }
+            val langTag = src.optString("language")
+                .ifBlank { src.optString("lang") }
+                .trim()
+            val fullLabel = buildString {
+                append("$name • $provider • $qualityLabel")
+                if (langTag.isNotBlank() && !qualityLabel.contains(langTag, ignoreCase = true)) {
+                    append(" • $langTag")
+                }
+            }
             val rawType = src.optString("type").trim().lowercase()
             val isHls = rawType == "hls" || rawType == "m3u8" || streamUrl.contains(".m3u8")
 
             callback.invoke(
                 newExtractorLink(
                     source = name,
-                    name = "$name • $provider • $qualityLabel",
+                    name = fullLabel,
                     url = streamUrl,
                     type = if (isHls) ExtractorLinkType.M3U8 else ExtractorLinkType.VIDEO
                 ) {

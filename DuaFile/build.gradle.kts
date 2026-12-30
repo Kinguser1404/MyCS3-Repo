@@ -1,7 +1,7 @@
-version = 1
+version = 2
 
 cloudstream {
-    description = "DuaFile v1 (download.duafile.com) — Huge TMDB/IMDb catalog of Movies, Web Series & Animation with multi-server 1080p/720p/4K HLS streams (flaxmovies/movilax) + multi-language VTT subtitles (sub.vdrk.site), auto domain updater (domains.json)."
+    description = "DuaFile v2 (download.duafile.com) — Huge TMDB/IMDb catalog of Movies, Web Series & Animation. Merges movilax v1+v2 multi-server 4K/1080p/720p HLS streams with language tags (Tamil/Multi prioritized) + multi-language VTT subtitles (sub.vdrk.site)."
     authors = listOf("Custom")
     status = 1
     tvTypes = listOf("Movie", "TvSeries", "Anime")
