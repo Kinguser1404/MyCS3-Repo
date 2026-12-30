@@ -24,6 +24,7 @@ MODULES = [
     ("TamilYogi", "TamilYogi.cs3"),
     ("Hamyra", "Hamyra.cs3"),
     ("DuaFile", "DuaFile.cs3"),
+    ("TenBitClub", "TenBitClub.cs3"),
 ]
 
 
