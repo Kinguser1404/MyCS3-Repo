@@ -1,7 +1,7 @@
-version = 2
+version = 3
 
 cloudstream {
-    description = "10bit Club v2 (10bitclub.site) — Live HEAD check skips dead/401 HubCloud R2 links, adds GDFlix R2 (.r2.dev), Direct MGT (indexserver.shop), Cloud workers.dev (%20 fix), PixelDrain, GoFile, size labels, browser UA. 4K/1080p/720p HEVC Movies & TV Series."
+    description = "10bit Club v3 (10bitclub.site) — GDFlix mirror fallback (new12.gdflix.io/gdflix.dev/gdflix.dad), PixelDrain .com/.dev fallback, permissive HEAD check for R2/MGT/workers.dev, strict 401 skip for dead HubCloud R2, %20 fix, size labels, browser UA."
     authors = listOf("Custom")
     status = 1
     tvTypes = listOf("Movie", "TvSeries", "Anime")
