@@ -615,12 +615,14 @@ class TenBitClub : MainAPI() {
             name.contains("[FSLv2]", true) -> 0
             name.contains("[FSL]", true) -> 1
             name.contains("[Direct]", true) -> 2
-            name.contains("[Fast Cloud]", true) -> 3
-            name.contains("[GDFlix Quick]", true) -> 4
-            name.contains("[GDFlix Direct]", true) -> 5
-            name.contains("[FastDL]", true) -> 6
+            name.contains("[GDFlix R2]", true) -> 3
+            name.contains("[GDFlix Direct]", true) -> 4
+            name.contains("[GDFlix Quick]", true) -> 5
+            name.contains("[GDFlix Cloud]", true) -> 6
             name.contains("PixelDrain", true) -> 7
-            else -> 9
+            name.contains("[Fast Cloud]", true) -> 8
+            name.contains("[FastDL]", true) -> 9
+            else -> 10
         }
     }
 

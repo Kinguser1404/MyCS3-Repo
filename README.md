@@ -22,7 +22,7 @@ https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/repo.json
 | **TamilYogi** | v2 | `domains.json` (`tamilyogi.equipment`) | Pure Tamil Movies, Tamil Dubbed, Anime & Malayalam; multi-server parallel extraction (**VidHide**, **VidMoly**, **Vidara API + subtitles**), CinemaScope width+height detection, live verified HLS `.m3u8`, auto domain updater |
 | **Hamyra** | v2 | `domains.json` (`api.hamyra.xyz`) | 4K/1080p/720p Movies, Web Series, Dramas & Anime (**Tamil Dubbed**, Tamil, Multi-Audio, Malayalam, Telugu, Hindi, Bangla, Dual Audio, English, Korean); highest-quality-first sorting, adaptive multi-audio HLS + direct seekable MKV |
 | **DuaFile** | v2 | `domains.json` (`download.duafile.com`) | Huge TMDB/IMDb catalog of Movies, Web Series & Animation; merges `movilax` v1+v2 multi-server 4K/1080p/720p HLS streams with language tags (**Tamil/Multi prioritized**) + multi-language VTT subtitles (`sub.vdrk.site`), auto domain updater |
-| **10bit Club** | v1 | `domains.json` (`10bitclub.site`) | 4K/1080p/720p 10bit x265 HEVC Movies & TV Series (**Tamil**, Malayalam, Telugu, Hindi, Kannada, Hollywood, Korean, Japanese); CineStream + legacy parser, HubCloud `/drive/packs/` & GDFlix `/pack/` episode expansion, auto domain updater + dead-host blocklist |
+| **10bit Club** | v2 | `domains.json` (`10bitclub.site`) | 4K/1080p/720p 10bit x265 HEVC Movies & TV Series (**Tamil**, Malayalam, Telugu, Hindi, Kannada, Hollywood, Korean, Japanese); live HEAD check skips dead/401 HubCloud R2 links, GDFlix R2 / Direct MGT / `workers.dev` (`%20` fix) / PixelDrain / GoFile, CineStream + legacy + pack expansion |
 
 ## Remote Config Files (Edit from Mobile — No Rebuild Needed!)
 
@@ -43,4 +43,4 @@ https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/repo.json
 1. Open **CloudStream** → **Settings** → **Extensions** → **Add repository** (or open existing **MyCS3 Repo**).
 2. Paste:
    `https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/repo.json`
-3. Install / update **ExtraFlix (v7)**, **MoviesHunt Fix (v8)**, **Movies4u (v5)**, **Mirror Player (v5)**, **TamilGun (v2)**, **MoviesDrive (v1)**, **TamilDhool (v1)**, **TamilYogi (v2)**, **Hamyra (v2)**, **DuaFile (v2)**, and **10bit Club (v1)**.
+3. Install / update **ExtraFlix (v7)**, **MoviesHunt Fix (v8)**, **Movies4u (v5)**, **Mirror Player (v5)**, **TamilGun (v2)**, **MoviesDrive (v1)**, **TamilDhool (v1)**, **TamilYogi (v2)**, **Hamyra (v2)**, **DuaFile (v2)**, and **10bit Club (v2)**.

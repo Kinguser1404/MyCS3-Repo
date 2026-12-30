@@ -1,7 +1,7 @@
-version = 1
+version = 2
 
 cloudstream {
-    description = "10bit Club v1 (10bitclub.site) — 4K/1080p/720p 10bit x265 HEVC Movies & TV Series (Tamil, Malayalam, Telugu, Hindi, Kannada, Hollywood, Korean, Japanese). Auto domain updater + dead-host blocklist (domains.json), Speed Pack (5-min cache, parallel amap, 30s retry), CineStream + legacy parser, HubCloud packs, GDFlix packs, PixelDrain, GoFile."
+    description = "10bit Club v2 (10bitclub.site) — Live HEAD check skips dead/401 HubCloud R2 links, adds GDFlix R2 (.r2.dev), Direct MGT (indexserver.shop), Cloud workers.dev (%20 fix), PixelDrain, GoFile, size labels, browser UA. 4K/1080p/720p HEVC Movies & TV Series."
     authors = listOf("Custom")
     status = 1
     tvTypes = listOf("Movie", "TvSeries", "Anime")
