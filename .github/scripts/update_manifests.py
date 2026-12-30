@@ -22,6 +22,7 @@ MODULES = [
     ("MoviesDrive", "MoviesDrive.cs3"),
     ("TamilDhool", "TamilDhool.cs3"),
     ("TamilYogi", "TamilYogi.cs3"),
+    ("Hamyra", "Hamyra.cs3"),
 ]
 
 

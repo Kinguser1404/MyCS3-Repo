@@ -170,5 +170,27 @@
     "iconUrl": "https://tamilyogi.equipment/wp-content/uploads/2026/03/tamiilyogi-icon.png",
     "apiVersion": 1,
     "fileHash": "sha256-70b1ca8e2af7b69847e2916cbffdd067de49c9f1c3e389da7c3fa8a064126b4b"
+  },
+  {
+    "url": "https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/Hamyra.cs3",
+    "status": 1,
+    "version": 1,
+    "name": "Hamyra",
+    "internalName": "Hamyra",
+    "authors": [
+      "Custom"
+    ],
+    "description": "Hamyra v1 (hamyra.xyz) \u2014 4K/1080p/720p Movies, Web Series, Dramas & Anime (Tamil, Malayalam, Telugu, Hindi, Bangla, Dual Audio, English, Korean). Adaptive multi-audio HLS + direct seekable MKV via public api.hamyra.xyz/mlbd API, auto domain updater (domains.json).",
+    "fileSize": 0,
+    "repositoryUrl": "https://github.com/Kinguser1404/MyCS3-Repo",
+    "language": "en",
+    "tvTypes": [
+      "Movie",
+      "TvSeries",
+      "Anime"
+    ],
+    "iconUrl": "https://www.hamyra.xyz/hamyra-icon-512.png",
+    "apiVersion": 1,
+    "fileHash": ""
   }
 ]
