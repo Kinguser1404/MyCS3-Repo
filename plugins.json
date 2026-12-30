@@ -192,5 +192,27 @@
     "iconUrl": "https://www.hamyra.xyz/hamyra-icon-512.png",
     "apiVersion": 1,
     "fileHash": "sha256-a1e006b844858bcb88dc37ced2270523056d8cc34bb39bef9bc8d9e4eb183b46"
+  },
+  {
+    "url": "https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/DuaFile.cs3",
+    "status": 1,
+    "version": 1,
+    "name": "DuaFile",
+    "internalName": "DuaFile",
+    "authors": [
+      "Custom"
+    ],
+    "description": "DuaFile v1 (download.duafile.com) \u2014 Huge TMDB/IMDb catalog of Movies, Web Series & Animation with multi-server 1080p/720p/4K HLS streams (flaxmovies/movilax) + multi-language VTT subtitles (sub.vdrk.site), auto domain updater (domains.json).",
+    "fileSize": 0,
+    "repositoryUrl": "https://github.com/Kinguser1404/MyCS3-Repo",
+    "language": "en",
+    "tvTypes": [
+      "Movie",
+      "TvSeries",
+      "Anime"
+    ],
+    "iconUrl": "https://download.duafile.com/static/apple-touch-icon.png?v=2",
+    "apiVersion": 1,
+    "fileHash": ""
   }
 ]
