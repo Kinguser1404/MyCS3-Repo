@@ -151,7 +151,7 @@ class TamilGun : MainAPI() {
     )
 
     private val yearRegex = Regex("""\b(19\d{2}|20\d{2})\b""")
-    private val resRegex = Regex("""RESOLUTION=\d+x(\d+)""", RegexOption.IGNORE_CASE)
+    private val resRegex = Regex("""RESOLUTION=(\d+)x(\d+)""", RegexOption.IGNORE_CASE)
     private val iframeRegex = Regex("""<iframe[^>]+src=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
     private val directMediaRegex =
         Regex("""https?://[^"'\s<>\\]+\.(?:m3u8|mp4)(?:\?[^"'\s<>\\]*)?""", RegexOption.IGNORE_CASE)
@@ -172,7 +172,7 @@ class TamilGun : MainAPI() {
     }
 
     private fun fixUrlAbs(raw: String, base: String): String {
-        val u = raw.trim()
+        val u = raw.trim().trimEnd('\\')
         return when {
             u.startsWith("http") -> u
             u.startsWith("//") -> "https:$u"
@@ -189,6 +189,18 @@ class TamilGun : MainAPI() {
             height >= 400 -> Qualities.P480.value
             height > 0 -> Qualities.P360.value
             else -> Qualities.Unknown.value
+        }
+    }
+
+    private fun effectiveResolution(width: Int, height: Int): Int {
+        // Handle CinemaScope / ultrawide streams (e.g. 1920x800 -> 1080p, 1280x536 -> 720p).
+        return when {
+            width >= 3500 || height >= 1800 -> 2160
+            width >= 1700 || height >= 900 -> 1080
+            width >= 1100 || height >= 600 -> 720
+            width >= 700 || height >= 400 -> 480
+            height > 0 -> height
+            else -> 0
         }
     }
 
@@ -330,10 +342,14 @@ class TamilGun : MainAPI() {
                 val body = res.text
                 if (!body.contains("#EXTM3U")) return null
                 val maxHeight = resRegex.findAll(body)
-                    .mapNotNull { it.groupValues.getOrNull(1)?.toIntOrNull() }
+                    .mapNotNull {
+                        val w = it.groupValues.getOrNull(1)?.toIntOrNull() ?: 0
+                        val h = it.groupValues.getOrNull(2)?.toIntOrNull() ?: 0
+                        effectiveResolution(w, h).takeIf { r -> r > 0 }
+                    }
                     .maxOrNull() ?: 0
                 ResolvedStream(
-                    url = streamUrl,
+                    url = streamUrl.trimEnd('\\'),
                     label = serverLabel,
                     height = maxHeight,
                     isHls = true,

@@ -1,7 +1,7 @@
-version = 1
+version = 2
 
 cloudstream {
-    description = "TamilYogi v1 (tamilyogi.equipment) — Pure Tamil Movies, Tamil Dubbed, Anime & Malayalam. Multi-server parallel extraction (VidHide 720p HD, VidMoly, Vidara API + subtitles), auto domain updater (domains.json), live verified HLS .m3u8."
+    description = "TamilYogi v2 (tamilyogi.equipment) — Pure Tamil Movies, Tamil Dubbed, Anime & Malayalam. Multi-server parallel extraction (VidHide, VidMoly, Vidara API + subtitles), CinemaScope width+height resolution detection, auto domain updater (domains.json)."
     authors = listOf("Custom")
     status = 1
     tvTypes = listOf("Movie")

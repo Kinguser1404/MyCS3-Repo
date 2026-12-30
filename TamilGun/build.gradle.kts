@@ -1,7 +1,7 @@
-version = 1
+version = 2
 
 cloudstream {
-    description = "TamilGun v1 (tamilgun.now) — Pure Tamil HD Movies, Dubbed Movies, Web Series & Malayalam. Auto domain updater (domains.json), parallel iframe extraction, live verified HLS .m3u8 streams sorted by resolution (1080p/720p/SD)."
+    description = "TamilGun v2 (tamilgun.now) — Pure Tamil HD Movies, Dubbed Movies, Web Series & Malayalam. Auto domain updater (domains.json), CinemaScope 4K/1080p/720p width+height detection, trailing backslash fix, live verified HLS .m3u8."
     authors = listOf("Custom")
     status = 1
     tvTypes = listOf("Movie", "TvSeries")

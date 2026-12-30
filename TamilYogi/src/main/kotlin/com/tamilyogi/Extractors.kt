@@ -26,11 +26,23 @@ data class TyResolvedStream(
 private const val TY_UA =
     "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
 
-private val resRegex = Regex("""RESOLUTION=\d+x(\d+)""", RegexOption.IGNORE_CASE)
+private val resRegex = Regex("""RESOLUTION=(\d+)x(\d+)""", RegexOption.IGNORE_CASE)
 private val m3u8Regex = Regex("""https?://[^"'\s<>\\]+\.m3u8(?:\?[^"'\s<>\\]*)?""", RegexOption.IGNORE_CASE)
 private val hls4Regex = Regex(""""hls4"\s*:\s*"([^"]+)"""")
 private val hls2Regex = Regex(""""hls2"\s*:\s*"(https?://[^"]+)"""")
 private val packerRegex = Regex("""eval\(function\(p,a,c,k,e,d\)[\s\S]*?\}\('[\s\S]*?\.split\('\|'\)\)""")
+
+private fun effectiveTyResolution(width: Int, height: Int): Int {
+    // Handle CinemaScope / ultrawide streams (e.g. 1920x800 -> 1080p, 1280x536 -> 720p).
+    return when {
+        width >= 3500 || height >= 1800 -> 2160
+        width >= 1700 || height >= 900 -> 1080
+        width >= 1100 || height >= 600 -> 720
+        width >= 700 || height >= 400 -> 480
+        height > 0 -> height
+        else -> 0
+    }
+}
 
 private fun originOf(url: String): String {
     return try {
@@ -47,7 +59,8 @@ private suspend fun verifyHls(
     referer: String,
     origin: String
 ): TyResolvedStream? {
-    if (TamilYogi.isHostDisabled(streamUrl)) return null
+    val cleanUrl = streamUrl.trim().trimEnd('\\')
+    if (TamilYogi.isHostDisabled(cleanUrl)) return null
     val headers = mapOf(
         "User-Agent" to TY_UA,
         "Referer" to referer,
@@ -55,14 +68,18 @@ private suspend fun verifyHls(
         "Accept" to "*/*"
     )
     return try {
-        val res = app.get(streamUrl, referer = referer, headers = headers, timeout = 7)
+        val res = app.get(cleanUrl, referer = referer, headers = headers, timeout = 7)
         if (res.code !in 200..299) return null
         val body = res.text
         if (!body.contains("#EXTM3U")) return null
         val maxH = resRegex.findAll(body)
-            .mapNotNull { it.groupValues.getOrNull(1)?.toIntOrNull() }
+            .mapNotNull {
+                val w = it.groupValues.getOrNull(1)?.toIntOrNull() ?: 0
+                val h = it.groupValues.getOrNull(2)?.toIntOrNull() ?: 0
+                effectiveTyResolution(w, h).takeIf { r -> r > 0 }
+            }
             .maxOrNull() ?: 0
-        TyResolvedStream(streamUrl, label, maxH, referer, origin)
+        TyResolvedStream(cleanUrl, label, maxH, referer, origin)
     } catch (_: Throwable) {
         null
     }

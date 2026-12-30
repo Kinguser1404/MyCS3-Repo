@@ -1,7 +1,7 @@
-version = 1
+version = 2
 
 cloudstream {
-    description = "Hamyra v1 (hamyra.xyz) — 4K/1080p/720p Movies, Web Series, Dramas & Anime (Tamil, Malayalam, Telugu, Hindi, Bangla, Dual Audio, English, Korean). Adaptive multi-audio HLS + direct seekable MKV via public api.hamyra.xyz/mlbd API, auto domain updater (domains.json)."
+    description = "Hamyra v2 (hamyra.xyz) — 4K/1080p/720p Movies, Web Series, Dramas & Anime with Tamil Dubbed (22+ pages), Tamil, Multi-Audio, Malayalam, Telugu, Hindi, Bangla, Dual Audio, English, Korean. Highest-quality-first sorting, adaptive multi-audio HLS + direct seekable MKV."
     authors = listOf("Custom")
     status = 1
     tvTypes = listOf("Movie", "TvSeries", "Anime")

@@ -96,7 +96,7 @@
     "authors": [
       "Custom"
     ],
-    "description": "TamilGun v1 (tamilgun.now) \u2014 Pure Tamil HD Movies, Dubbed Movies, Web Series & Malayalam. Auto domain updater (domains.json), parallel iframe extraction, live verified HLS .m3u8 streams sorted by resolution (1080p/720p/SD).",
+    "description": "TamilGun v2 (tamilgun.now) \u2014 Pure Tamil HD Movies, Dubbed Movies, Web Series & Malayalam. Auto domain updater (domains.json), CinemaScope 4K/1080p/720p width+height detection, trailing backslash fix, live verified HLS .m3u8.",
     "fileSize": 28757,
     "repositoryUrl": "https://github.com/Kinguser1404/MyCS3-Repo",
     "language": "ta",
@@ -160,7 +160,7 @@
     "authors": [
       "Custom"
     ],
-    "description": "TamilYogi v1 (tamilyogi.equipment) \u2014 Pure Tamil Movies, Tamil Dubbed, Anime & Malayalam. Multi-server parallel extraction (VidHide 720p HD, VidMoly, Vidara API + subtitles), auto domain updater (domains.json), live verified HLS .m3u8.",
+    "description": "TamilYogi v2 (tamilyogi.equipment) \u2014 Pure Tamil Movies, Tamil Dubbed, Anime & Malayalam. Multi-server parallel extraction (VidHide, VidMoly, Vidara API + subtitles), CinemaScope width+height resolution detection, auto domain updater (domains.json).",
     "fileSize": 33417,
     "repositoryUrl": "https://github.com/Kinguser1404/MyCS3-Repo",
     "language": "ta",
@@ -180,7 +180,7 @@
     "authors": [
       "Custom"
     ],
-    "description": "Hamyra v1 (hamyra.xyz) \u2014 4K/1080p/720p Movies, Web Series, Dramas & Anime (Tamil, Malayalam, Telugu, Hindi, Bangla, Dual Audio, English, Korean). Adaptive multi-audio HLS + direct seekable MKV via public api.hamyra.xyz/mlbd API, auto domain updater (domains.json).",
+    "description": "Hamyra v2 (hamyra.xyz) \u2014 4K/1080p/720p Movies, Web Series, Dramas & Anime with Tamil Dubbed (22+ pages), Tamil, Multi-Audio, Malayalam, Telugu, Hindi, Bangla, Dual Audio, English, Korean. Highest-quality-first sorting, adaptive multi-audio HLS + direct seekable MKV.",
     "fileSize": 27466,
     "repositoryUrl": "https://github.com/Kinguser1404/MyCS3-Repo",
     "language": "en",

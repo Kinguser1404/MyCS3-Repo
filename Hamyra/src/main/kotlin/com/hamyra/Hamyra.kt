@@ -204,7 +204,9 @@ class Hamyra : MainAPI() {
     override val mainPage = mainPageOf(
         "/mlbd/updates" to "Latest Updates",
         "/mlbd/list" to "Latest Releases",
+        "/mlbd/category?kind=language&slug=tamil-dubbed" to "Tamil Dubbed",
         "/mlbd/category?kind=language&slug=tamil" to "Tamil",
+        "/mlbd/category?kind=language&slug=multi-audio" to "Multi-Audio",
         "/mlbd/category?kind=language&slug=malayalam" to "Malayalam",
         "/mlbd/category?kind=language&slug=telugu" to "Telugu",
         "/mlbd/category?kind=language&slug=hindi" to "Hindi",
@@ -453,15 +455,26 @@ class Hamyra : MainAPI() {
         }
 
         val sources = payload.optJSONArray("sources") ?: return false
+        val orderedSources = (0 until sources.length())
+            .mapNotNull { sources.optJSONObject(it) }
+            .sortedWith(
+                compareByDescending<JSONObject> { src ->
+                    val qInt = parseQualityInt(src.optString("quality"), src.optString("quality_label"))
+                    if (qInt == Qualities.Unknown.value && src.optBoolean("is_best", false)) Qualities.P1080.value else qInt
+                }.thenByDescending { src -> if (src.optBoolean("is_best", false)) 1 else 0 }
+            )
+
         val seenUrls = ConcurrentHashMap.newKeySet<String>()
         var emitted = false
 
-        for (i in 0 until sources.length()) {
-            val src = sources.optJSONObject(i) ?: continue
+        for (src in orderedSources) {
             val rawUrl = src.optString("url").trim()
             if (!rawUrl.startsWith("http") || isHostDisabled(rawUrl)) continue
 
-            val qualityInt = parseQualityInt(src.optString("quality"), src.optString("quality_label"))
+            val parsedQuality = parseQualityInt(src.optString("quality"), src.optString("quality_label"))
+            val qualityInt = if (parsedQuality == Qualities.Unknown.value && src.optBoolean("is_best", false)) {
+                Qualities.P1080.value
+            } else parsedQuality
             val label = formatQualityLabel(src)
 
             val headersObj = src.optJSONObject("headers")
