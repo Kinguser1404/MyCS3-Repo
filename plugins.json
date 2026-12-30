@@ -236,5 +236,26 @@
     "iconUrl": "https://10bitclub.site/wp-content/uploads/2024/10/IMG_20241024_195224_066.png",
     "apiVersion": 1,
     "fileHash": "sha256-1e5aafbd0ddf23e67d50629f037a3928619f83a0823eed617e4d096c476cb9a4"
+  },
+  {
+    "url": "https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/MkvBase.cs3",
+    "status": 1,
+    "version": 2,
+    "name": "MkvBase",
+    "internalName": "MkvBase",
+    "authors": [
+      "CustomFix"
+    ],
+    "description": "MkvBase v2 (mkvbase.site) \u2014 Isolated internal extractors (HubCloud/VCloud/GDFlix/HubDrive), remote domains.json + dead-host blocklist, safe cookie/URL decoding, optimized PoW, fixed sequel/year/multi-episode matching.",
+    "fileSize": 96258,
+    "repositoryUrl": "https://github.com/Kinguser1404/MyCS3-Repo",
+    "language": "hi",
+    "tvTypes": [
+      "Movie",
+      "TvSeries"
+    ],
+    "iconUrl": "https://mkvbase.site/favicon.ico",
+    "apiVersion": 1,
+    "fileHash": "sha256-52f23e77dd6bef7999457ea76f5db03c5fbb9315a862dc12755520e6f914180c"
   }
 ]

@@ -25,6 +25,7 @@ MODULES = [
     ("Hamyra", "Hamyra.cs3"),
     ("DuaFile", "DuaFile.cs3"),
     ("TenBitClub", "TenBitClub.cs3"),
+    ("MkvBase", "MkvBase.cs3"),
 ]
 
 
