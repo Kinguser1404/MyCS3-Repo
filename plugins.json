@@ -9,7 +9,7 @@
       "Custom"
     ],
     "description": "ExtraFlix v7 \u2014 Remote dead-host blocklist (domains.json), Speed Pack (5-min cache, parallel amap, 4s Pixeldrain timeout, FSL/R2 priority), HubCloud /box/ & play4u.",
-    "fileSize": 62095,
+    "fileSize": 62093,
     "repositoryUrl": "https://github.com/Kinguser1404/MyCS3-Repo",
     "language": "en",
     "tvTypes": [
@@ -19,7 +19,7 @@
     ],
     "iconUrl": "https://e16.extraflix.mobi/wp-content/uploads/2024/01/favicon.png",
     "apiVersion": 1,
-    "fileHash": "sha256-8a2ad55f689142ae2b4598180db125c9c3d8efb4ca516821fd708210454c671d"
+    "fileHash": "sha256-9032a3779496e9cf50597a8d3dc59f4539ba516bf6ce86f162e1d8b30ce5d932"
   },
   {
     "url": "https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/MoviesHuntFix.cs3",
@@ -32,7 +32,7 @@
       "CustomFix"
     ],
     "description": "MoviesHunt Fix v8 \u2014 Remote dead-host blocklist (domains.json), Speed Pack (5-min cache, parallel amap, 4s Pixeldrain timeout, FSL/R2 priority), HubCloud /box/ & play4u.",
-    "fileSize": 59152,
+    "fileSize": 59155,
     "repositoryUrl": "https://github.com/Kinguser1404/MyCS3-Repo",
     "language": "en",
     "tvTypes": [
@@ -42,7 +42,7 @@
     ],
     "iconUrl": "https://movieshunt.cam/wp-content/uploads/2024/11/favicon-icon.png",
     "apiVersion": 1,
-    "fileHash": "sha256-e8e3fca937f63a2850de1a97cff9be2aca31cc50888b2eb1ac07894effd9db98"
+    "fileHash": "sha256-e6a3661adafd2e480ea57f0f91a4e3478a3187b2bdc8968179e65d2a9ae5b450"
   },
   {
     "url": "https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/Movies4u.cs3",
@@ -54,7 +54,7 @@
       "Custom"
     ],
     "description": "Movies4u v5 \u2014 Remote dead-host blocklist (domains.json), Speed Pack (5-min cache, 4s Pixeldrain timeout, FSL/R2 priority), 30s retry, range-pack fix, fastdl.beer, HDR/HEVC/4K/Tamil.",
-    "fileSize": 53172,
+    "fileSize": 53177,
     "repositoryUrl": "https://github.com/Kinguser1404/MyCS3-Repo",
     "language": "en",
     "tvTypes": [
@@ -64,7 +64,7 @@
     ],
     "iconUrl": "https://movies4u.fan/wp-content/uploads/2025/09/cropped-faviconV2-300x300.png",
     "apiVersion": 1,
-    "fileHash": "sha256-b7ea6656d2edd092a14485913b501bf5c48494882f28ae739de62c45f8d1314a"
+    "fileHash": "sha256-4efcba5c8296513194e187589fb1db3a186409505e6cb230f0e54e29f774faca"
   },
   {
     "url": "https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/MirrorPlayer.cs3",
@@ -76,7 +76,7 @@
       "Custom"
     ],
     "description": "Mirror Player v5 \u2014 Rich playlist.json posters/plot/year, 4K/HEVC/audio/size episode labels, total pack size summary, remote dead-host blocklist, Speed Pack, HubCloud packs, Pixeldrain /l/ lists, GDFlix, fastdl.beer.",
-    "fileSize": 48730,
+    "fileSize": 48720,
     "repositoryUrl": "https://github.com/Kinguser1404/MyCS3-Repo",
     "language": "en",
     "tvTypes": [
@@ -85,7 +85,7 @@
     ],
     "iconUrl": "https://hubcloud.mov/favicon.ico",
     "apiVersion": 1,
-    "fileHash": "sha256-72a688a76723d1f31333777376e5f6483d81fa062b8311f7b7e4894f13a2bb4d"
+    "fileHash": "sha256-78cb274b7772139c150f28f2e653a3a03bf0a992ce07895000a4b9a8ef05b4ed"
   },
   {
     "url": "https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/TamilGun.cs3",
@@ -106,7 +106,7 @@
     ],
     "iconUrl": "https://tamilgun.now/wp-content/uploads/2024/08/cropped-tamilgun-logo-192x192.png",
     "apiVersion": 1,
-    "fileHash": "sha256-fc4c630df65e3445302ef19469ea7a242f6b24faf1a8634d7b4a96e420ba3589"
+    "fileHash": "sha256-11d3c66558185abcf80f3e843e2254e4cffa74b2304a936a18fc942917907dc0"
   },
   {
     "url": "https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/MoviesDrive.cs3",
@@ -118,7 +118,7 @@
       "Custom"
     ],
     "description": "MoviesDrive v1 (new8.moviesdrive.cyou) \u2014 4K DS4K / 1080p / HEVC Multi-Audio & Tamil movies/series. Auto domain updater + dead-host blocklist (domains.json), fast Typesense search, Speed Pack (5-min cache, parallel amap, 30s retry), HubCloud/GDFlix/PixelDrain/FastDL.",
-    "fileSize": 56414,
+    "fileSize": 56416,
     "repositoryUrl": "https://github.com/Kinguser1404/MyCS3-Repo",
     "language": "en",
     "tvTypes": [
@@ -128,7 +128,7 @@
     ],
     "iconUrl": "https://new8.moviesdrive.cyou/wp-content/uploads/2026/01/cropped-Gemini_Generated_Image_qt93aqt93aqt93aq-1-192x192.png",
     "apiVersion": 1,
-    "fileHash": "sha256-442b9ef48e3db686841a02f5127835992d583a5868d50ce20d95fc279f425e6d"
+    "fileHash": "sha256-c54eeea32d5469d1fae90a05c24061a10eaf00d7bef2e66639a035f65584805e"
   },
   {
     "url": "https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/TamilDhool.cs3",
@@ -140,7 +140,7 @@
       "Custom"
     ],
     "description": "TamilDhool v1 (tamildhool.tech) \u2014 Pure Tamil TV Shows & Serials (Vijay TV, Sun TV, Zee Tamil, Neeya Naana, same-day uploads). Direct 720p HD + 480p BunnyCDN HLS .m3u8 (zero ads/redirects), auto domain updater (domains.json).",
-    "fileSize": 24858,
+    "fileSize": 24853,
     "repositoryUrl": "https://github.com/Kinguser1404/MyCS3-Repo",
     "language": "ta",
     "tvTypes": [
@@ -149,7 +149,7 @@
     ],
     "iconUrl": "https://www.tamildhool.tech/wp-content/uploads/2019/03/cropped-tdtrans-192x192.png",
     "apiVersion": 1,
-    "fileHash": "sha256-3d4c57b3de3943248dc8731ca914e6c523611ab5c89d26d84b891b7702fed361"
+    "fileHash": "sha256-305f41cc33637ee73c91c08c33e170738f779325fa2eaa926a4bd14215398157"
   },
   {
     "url": "https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/TamilYogi.cs3",
@@ -161,7 +161,7 @@
       "Custom"
     ],
     "description": "TamilYogi v1 (tamilyogi.equipment) \u2014 Pure Tamil Movies, Tamil Dubbed, Anime & Malayalam. Multi-server parallel extraction (VidHide 720p HD, VidMoly, Vidara API + subtitles), auto domain updater (domains.json), live verified HLS .m3u8.",
-    "fileSize": 33413,
+    "fileSize": 33417,
     "repositoryUrl": "https://github.com/Kinguser1404/MyCS3-Repo",
     "language": "ta",
     "tvTypes": [
@@ -169,7 +169,7 @@
     ],
     "iconUrl": "https://tamilyogi.equipment/wp-content/uploads/2026/03/tamiilyogi-icon.png",
     "apiVersion": 1,
-    "fileHash": "sha256-bdf22f69fb68e3aac112ec3fd3da4465e50d7439908d705225b29ca6348d35f2"
+    "fileHash": "sha256-72c2213faeee10bd78579cf8f1279af617614336bac5eab13723161c2d8ee131"
   },
   {
     "url": "https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/Hamyra.cs3",
@@ -181,7 +181,7 @@
       "Custom"
     ],
     "description": "Hamyra v1 (hamyra.xyz) \u2014 4K/1080p/720p Movies, Web Series, Dramas & Anime (Tamil, Malayalam, Telugu, Hindi, Bangla, Dual Audio, English, Korean). Adaptive multi-audio HLS + direct seekable MKV via public api.hamyra.xyz/mlbd API, auto domain updater (domains.json).",
-    "fileSize": 27464,
+    "fileSize": 27466,
     "repositoryUrl": "https://github.com/Kinguser1404/MyCS3-Repo",
     "language": "en",
     "tvTypes": [
@@ -191,7 +191,7 @@
     ],
     "iconUrl": "https://www.hamyra.xyz/hamyra-icon-512.png",
     "apiVersion": 1,
-    "fileHash": "sha256-a1e006b844858bcb88dc37ced2270523056d8cc34bb39bef9bc8d9e4eb183b46"
+    "fileHash": "sha256-8c5390bc49743be662aee56914c16d811dbf963f3ecd5cc311af468135912df3"
   },
   {
     "url": "https://raw.githubusercontent.com/Kinguser1404/MyCS3-Repo/main/DuaFile.cs3",
@@ -203,7 +203,7 @@
       "Custom"
     ],
     "description": "DuaFile v1 (download.duafile.com) \u2014 Huge TMDB/IMDb catalog of Movies, Web Series & Animation with multi-server 1080p/720p/4K HLS streams (flaxmovies/movilax) + multi-language VTT subtitles (sub.vdrk.site), auto domain updater (domains.json).",
-    "fileSize": 0,
+    "fileSize": 31663,
     "repositoryUrl": "https://github.com/Kinguser1404/MyCS3-Repo",
     "language": "en",
     "tvTypes": [
@@ -213,6 +213,6 @@
     ],
     "iconUrl": "https://download.duafile.com/static/apple-touch-icon.png?v=2",
     "apiVersion": 1,
-    "fileHash": ""
+    "fileHash": "sha256-21821f8d5a8f6bcd57e43a0e38b4aa5999cf69ce9e21cac8a8ff41424bc48519"
   }
 ]
