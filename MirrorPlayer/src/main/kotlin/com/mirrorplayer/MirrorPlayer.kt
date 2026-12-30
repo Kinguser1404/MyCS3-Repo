@@ -24,6 +24,7 @@ import com.lagradost.cloudstream3.utils.newExtractorLink
 import com.lagradost.cloudstream3.amap
 import org.json.JSONArray
 import org.json.JSONObject
+import org.jsoup.Jsoup
 import java.net.URI
 import java.util.Collections
 import java.util.Locale
@@ -48,6 +49,15 @@ class MirrorPlayer : MainAPI() {
         private const val FALLBACK_SAMPLE_URL =
             "https://hubcloud.mov/video/packs/p2i3h3o9mnzzy1h"
         private const val PLAYLIST_CACHE_TTL_MS = 5 * 60 * 1000L
+        private const val PLAYER_UA =
+            "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
+        private val PLAYER_HEADERS = mapOf("User-Agent" to PLAYER_UA)
+        private val HTML_HEADERS = mapOf(
+            "User-Agent" to PLAYER_UA,
+            "Accept" to "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Accept-Language" to "en-US,en;q=0.9"
+        )
+        private val GDFLIX_FALLBACK_HOSTS = listOf("new12.gdflix.io", "gdflix.dev", "gdflix.dad")
 
         private data class PlaylistMeta(
             val title: String,
@@ -99,10 +109,14 @@ class MirrorPlayer : MainAPI() {
             return when {
                 n.contains("fslv2") -> 0
                 n.contains("[fsl]") -> 1
+                n.contains("gdflix") && n.contains("r2") -> 3
+                n.contains("gdflix") && n.contains("direct") -> 4
+                n.contains("gdflix") && n.contains("quick") -> 5
+                n.contains("gdflix") && n.contains("cloud") -> 6
                 n.contains("[direct]") -> 2
-                n.contains("fast cloud") -> 3
-                n.contains("pixeldrain") -> 5
-                else -> 6
+                n.contains("pixeldrain") -> 7
+                n.contains("fast cloud") -> 8
+                else -> 9
             }
         }
     }
@@ -117,6 +131,7 @@ class MirrorPlayer : MainAPI() {
     )
     private val seRegex = Regex("""[Ss](\d{1,2})\s*[Ee](\d{1,3})""")
     private val epOnlyRegex = Regex("""(?:Episode|Ep\.?|E)\s*0*(\d{1,3})\b""", RegexOption.IGNORE_CASE)
+    private val sizeRegex = Regex("""\b(\d+(?:\.\d+)?\s*(?:GB|MB|GiB|MiB))\b""", RegexOption.IGNORE_CASE)
 
     private fun extractBaseUrl(url: String): String {
         return try {
@@ -129,14 +144,54 @@ class MirrorPlayer : MainAPI() {
         }
     }
 
+    private fun sanitizeUrl(raw: String): String {
+        return raw.trim()
+            .replace("&amp;", "&")
+            .replace(" ", "%20")
+    }
+
+    private fun replaceHost(url: String, newHost: String): String? {
+        return try {
+            val uri = URI(url)
+            val scheme = uri.scheme ?: "https"
+            val path = uri.rawPath.orEmpty()
+            val query = uri.rawQuery?.let { "?$it" }.orEmpty()
+            "$scheme://$newHost$path$query"
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
     private fun resolveHref(raw: String, base: String): String {
-        val trimmed = raw.trim()
+        val trimmed = sanitizeUrl(raw)
         if (trimmed.isEmpty()) return ""
         return when {
             trimmed.startsWith("http://") || trimmed.startsWith("https://") -> trimmed
             trimmed.startsWith("//") -> "https:$trimmed"
             trimmed.startsWith("/") -> "$base$trimmed"
             else -> "$base/$trimmed"
+        }
+    }
+
+    private suspend fun isHubCloudR2Live(url: String): Boolean {
+        val clean = sanitizeUrl(url)
+        if (!clean.startsWith("http")) return false
+        return try {
+            val res = app.head(clean, headers = PLAYER_HEADERS, timeout = 4)
+            res.code in 200..299 || res.code in 301..308 || res.code == 405
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private suspend fun isDirectLinkNotDead(url: String): Boolean {
+        val clean = sanitizeUrl(url)
+        if (!clean.startsWith("http")) return false
+        return try {
+            val res = app.head(clean, headers = PLAYER_HEADERS, timeout = 5)
+            res.code !in setOf(401, 403, 404, 410) && res.code < 500
+        } catch (_: Throwable) {
+            true
         }
     }
 
@@ -250,18 +305,21 @@ class MirrorPlayer : MainAPI() {
     }
 
     private suspend fun resolveValidPixeldrainUrl(rawUrl: String): String? {
-        val clean = rawUrl.trim()
+        val clean = sanitizeUrl(rawUrl)
         if (!clean.contains("/u/", ignoreCase = true)) return clean
-        val base = extractBaseUrl(clean)
+        val origBase = extractBaseUrl(clean)
         val id = clean.substringAfter("/u/").substringBefore("?").substringBefore("/").trim()
         if (id.isEmpty()) return null
-        return try {
-            val infoRes = app.get("$base/api/file/$id/info", timeout = 4)
-            if (infoRes.code == 404 || infoRes.text.contains("not_found", true)) null
-            else "$base/api/file/$id?download"
-        } catch (_: Throwable) {
-            null
+        val bases = listOf(origBase, "https://pixeldrain.com", "https://pixeldrain.dev").distinct()
+        for (base in bases) {
+            try {
+                val infoRes = app.get("$base/api/file/$id/info", headers = PLAYER_HEADERS, timeout = 5)
+                if (infoRes.code == 404 || infoRes.text.contains("not_found", true)) return null
+                if (infoRes.code in 200..299) return "$base/api/file/$id?download"
+            } catch (_: Throwable) {
+            }
         }
+        return null
     }
 
     override suspend fun getMainPage(page: Int, request: MainPageRequest): HomePageResponse {
@@ -571,10 +629,11 @@ class MirrorPlayer : MainAPI() {
         emitted: MutableSet<String>
     ) {
         val pageBase = extractBaseUrl(url)
-        val firstRes = app.get(url, referer = "$pageBase/", timeout = 15)
+        val firstRes = app.get(url, referer = "$pageBase/", headers = HTML_HEADERS, timeout = 15)
         if (firstRes.code == 403 || firstRes.code == 404 || isBlockedHtml(firstRes.text)) return
         val firstHtml = firstRes.text
-        val firstDoc = firstRes.document
+        val firstActualBase = extractBaseUrl(firstRes.url)
+        val firstDoc = Jsoup.parse(firstHtml, firstActualBase)
 
         var nextHref: String? = null
         val vdLink = firstDoc.selectFirst("div.vd > center > a[href]")
@@ -601,14 +660,14 @@ class MirrorPlayer : MainAPI() {
                 ?: doubleAtobRegex.find(firstHtml)?.groupValues?.getOrNull(1)?.let { enc ->
                     decodeBase64Safe(enc)?.let { decodeBase64Safe(it) }
                 }
-            )?.let { resolveHref(it, pageBase) }
+            )?.let { resolveHref(it, firstActualBase) }
 
         if (nextUrl.isNullOrBlank()) return
 
-        val step2Base = extractBaseUrl(nextUrl)
-        val step2Res = app.get(nextUrl, referer = url, timeout = 15)
+        val step2Res = app.get(nextUrl, referer = url, headers = HTML_HEADERS, timeout = 15)
         if (step2Res.code == 403 || step2Res.code == 404 || isBlockedHtml(step2Res.text)) return
-        val doc = step2Res.document
+        val step2Base = extractBaseUrl(step2Res.url)
+        val doc = Jsoup.parse(step2Res.text, step2Base)
 
         val header = doc.select("div.card-header, h5.card-title, h1, h4").firstOrNull()?.text()?.trim().orEmpty()
         val fileMeta = if (header.isNotBlank()) header else firstDoc.title()
@@ -629,12 +688,13 @@ class MirrorPlayer : MainAPI() {
 
             if (linkLower.contains("/tg/") || linkLower.contains("t.me/") ||
                 linkLower.contains("winexch") || linkLower.contains("tinyurl") ||
+                linkLower.contains("fuckingfast.") || linkLower.contains("/drive/zd/") ||
                 isArchiveUrl(link)
             ) continue
 
             when {
-                text.contains("FSLv2", true) -> {
-                    if (emitted.add(dedupeKey(link))) {
+                text.contains("FSLv2", true) || text.contains("FSL V2", true) -> {
+                    if (emitted.add(dedupeKey(link)) && isHubCloudR2Live(link)) {
                         callback.invoke(
                             newExtractorLink(
                                 source = name,
@@ -643,12 +703,13 @@ class MirrorPlayer : MainAPI() {
                                 type = ExtractorLinkType.VIDEO
                             ) {
                                 this.quality = quality
+                                this.headers = PLAYER_HEADERS
                             }
                         )
                     }
                 }
                 text.contains("FSL", true) -> {
-                    if (emitted.add(dedupeKey(link))) {
+                    if (emitted.add(dedupeKey(link)) && isHubCloudR2Live(link)) {
                         callback.invoke(
                             newExtractorLink(
                                 source = name,
@@ -657,15 +718,17 @@ class MirrorPlayer : MainAPI() {
                                 type = ExtractorLinkType.VIDEO
                             ) {
                                 this.quality = quality
+                                this.headers = PLAYER_HEADERS
                             }
                         )
                     }
                 }
                 text.contains("Watch Online", true) && linkLower.contains("play4u/index.html?u=") -> {
                     val encoded = link.substringAfter("?u=").substringBefore("&")
-                    val decoded = decodeBase64Safe(encoded)
+                    val decoded = decodeBase64Safe(encoded)?.let { sanitizeUrl(it) }
                     if (!decoded.isNullOrBlank() && decoded.startsWith("http") &&
-                        !isArchiveUrl(decoded) && emitted.add(dedupeKey(decoded))
+                        !isArchiveUrl(decoded) && emitted.add(dedupeKey(decoded)) &&
+                        isHubCloudR2Live(decoded)
                     ) {
                         callback.invoke(
                             newExtractorLink(
@@ -675,6 +738,7 @@ class MirrorPlayer : MainAPI() {
                                 type = ExtractorLinkType.VIDEO
                             ) {
                                 this.quality = quality
+                                this.headers = PLAYER_HEADERS
                             }
                         )
                     }
@@ -690,6 +754,7 @@ class MirrorPlayer : MainAPI() {
                                 type = ExtractorLinkType.VIDEO
                             ) {
                                 this.quality = quality
+                                this.headers = PLAYER_HEADERS
                             }
                         )
                     }
@@ -702,7 +767,7 @@ class MirrorPlayer : MainAPI() {
                 }
                 text.contains("10Gbps", true) || text.contains("Download File", true) ||
                     linkLower.contains("r2.cloudflarestorage.com") -> {
-                    if (emitted.add(dedupeKey(link))) {
+                    if (emitted.add(dedupeKey(link)) && isHubCloudR2Live(link)) {
                         callback.invoke(
                             newExtractorLink(
                                 source = name,
@@ -711,12 +776,32 @@ class MirrorPlayer : MainAPI() {
                                 type = ExtractorLinkType.VIDEO
                             ) {
                                 this.quality = quality
+                                this.headers = PLAYER_HEADERS
                             }
                         )
                     }
                 }
             }
         }
+    }
+
+    private suspend fun fetchGdFlixPage(url: String): Pair<String, String>? {
+        val candidates = mutableListOf(url)
+        for (host in GDFLIX_FALLBACK_HOSTS) {
+            val alt = replaceHost(url, host)
+            if (alt != null && alt !in candidates) candidates.add(alt)
+        }
+        for (cand in candidates) {
+            try {
+                val base = extractBaseUrl(cand)
+                val res = app.get(cand, referer = "$base/", headers = HTML_HEADERS, timeout = 12)
+                if (res.code in 200..299 && !isBlockedHtml(res.text) && res.text.contains("href", true)) {
+                    return res.url to res.text
+                }
+            } catch (_: Throwable) {
+            }
+        }
+        return null
     }
 
     private suspend fun resolveGDFlix(
@@ -725,64 +810,156 @@ class MirrorPlayer : MainAPI() {
         callback: (ExtractorLink) -> Unit,
         emitted: MutableSet<String>
     ) {
-        val base = extractBaseUrl(url)
-        val res = app.get(url, referer = "$base/", timeout = 15)
-        if (res.code == 403 || res.code == 404 || res.text.contains("<title>just a moment", true)) return
-        val doc = res.document
-        val header = doc.select("ul.list-group li").firstOrNull()?.text()?.trim().orEmpty()
+        val (finalUrl, html) = fetchGdFlixPage(url) ?: return
+        val actualBase = extractBaseUrl(finalUrl)
+        val doc = Jsoup.parse(html, actualBase)
+        val listItems = doc.select("ul.list-group li").map { it.text().trim() }
+        val header = listItems.firstOrNull().orEmpty()
+        val sizeText = listItems.firstOrNull { it.contains("size", true) }
+            ?.let { sizeRegex.find(it)?.groupValues?.getOrNull(1) }
+        val sizeSuffix = if (!sizeText.isNullOrBlank()) " [$sizeText]" else ""
         val quality = parseQuality(header)
         val metaTag = extractTags(header)
 
-        for (a in doc.select("a.btn[href], div.text-center a[href]")) {
+        for (a in doc.select("a[href]")) {
             val txt = a.text().trim()
             val rawHref = a.attr("href").trim()
             if (rawHref.isEmpty() || rawHref.startsWith("#") || rawHref.startsWith("javascript:")) continue
-            val link = resolveHref(rawHref, base)
+            val link = resolveHref(rawHref, actualBase)
             val linkLower = link.lowercase()
 
-            if (isArchiveUrl(link) || linkLower.contains("/login") || linkLower.contains("t.me/")) continue
+            if (isArchiveUrl(link) || linkLower.contains("/login") || linkLower.contains("t.me/") ||
+                linkLower.contains("filesgram.") || linkLower.contains("transfer.it") ||
+                linkLower.contains("drivebot") || linkLower.contains("goflix.") ||
+                linkLower.contains("fastcdn-dl.pages.dev")
+            ) continue
 
             when {
+                // GDFlix CLOUD DOWNLOAD [R2] (*.r2.dev direct seekable MKV)
+                (txt.contains("CLOUD DOWNLOAD", true) || linkLower.contains(".r2.dev/")) &&
+                    !linkLower.contains("/cloud/") -> {
+                    if (emitted.add(dedupeKey(link)) && isDirectLinkNotDead(link)) {
+                        callback.invoke(
+                            newExtractorLink(
+                                source = name,
+                                name = "GDFlix$metaTag [GDFlix R2]$sizeSuffix",
+                                url = link,
+                                type = ExtractorLinkType.VIDEO
+                            ) {
+                                this.quality = quality
+                                this.headers = PLAYER_HEADERS
+                            }
+                        )
+                    }
+                }
+                // GDFlix DIRECT SERVER [MGT] (*.indexserver.shop direct seekable MKV)
+                txt.contains("DIRECT SERVER", true) || linkLower.contains("indexserver.") -> {
+                    if (emitted.add(dedupeKey(link)) && isDirectLinkNotDead(link)) {
+                        callback.invoke(
+                            newExtractorLink(
+                                source = name,
+                                name = "GDFlix$metaTag [GDFlix Direct]$sizeSuffix",
+                                url = link,
+                                type = ExtractorLinkType.VIDEO
+                            ) {
+                                this.quality = quality
+                                this.headers = PLAYER_HEADERS
+                            }
+                        )
+                    }
+                }
+                // GDFlix FAST CLOUD / QUICK DL (/cloud/ -> Cloud Resume Download on workers.dev)
+                txt.contains("FAST CLOUD", true) || linkLower.contains("/cloud/") || linkLower.contains("/cflare/") -> {
+                    try {
+                        val cloudRes = app.get(link, referer = finalUrl, headers = HTML_HEADERS, timeout = 12)
+                        if (cloudRes.code in 200..299 && !isBlockedHtml(cloudRes.text)) {
+                            val cloudBase = extractBaseUrl(cloudRes.url)
+                            val cloudDoc = Jsoup.parse(cloudRes.text, cloudBase)
+                            val dlButtons = cloudDoc.select("a.btn-success[href], a[href*=workers.dev], div.text-center a.btn[href]")
+                            for (dl in dlButtons) {
+                                val dlHref = resolveHref(dl.attr("href"), cloudBase)
+                                val dlText = dl.text().trim()
+                                if (!dlHref.startsWith("http") || dlHref.contains("/login", true) ||
+                                    dlHref.contains("t.me/", true) || isArchiveUrl(dlHref)
+                                ) continue
+                                if (emitted.add(dedupeKey(dlHref)) && isDirectLinkNotDead(dlHref)) {
+                                    val btnTag = if (dlText.contains("Quick", true)) "[GDFlix Quick]" else "[GDFlix Cloud]"
+                                    callback.invoke(
+                                        newExtractorLink(
+                                            source = name,
+                                            name = "GDFlix$metaTag $btnTag$sizeSuffix",
+                                            url = dlHref,
+                                            type = ExtractorLinkType.VIDEO
+                                        ) {
+                                            this.quality = quality
+                                            this.headers = PLAYER_HEADERS
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    } catch (_: Throwable) {
+                    }
+                }
                 linkLower.contains("pixeldrain.") -> {
                     val valid = resolveValidPixeldrainUrl(link)
                     if (!valid.isNullOrBlank() && emitted.add(dedupeKey(valid))) {
                         callback.invoke(
                             newExtractorLink(
                                 source = name,
-                                name = "GDFlix$metaTag [PixelDrain]",
+                                name = "GDFlix$metaTag [PixelDrain]$sizeSuffix",
                                 url = valid,
                                 type = ExtractorLinkType.VIDEO
                             ) {
                                 this.quality = quality
+                                this.headers = PLAYER_HEADERS
                             }
                         )
                     }
                 }
-                (txt.contains("Instant", true) || txt.contains("Fast Cloud", true) ||
-                    linkLower.contains("r2.cloudflarestorage.com") || linkLower.contains("workers.dev")) &&
-                    !linkLower.contains("drivebot") && !linkLower.contains("goflix") -> {
-                    if (emitted.add(dedupeKey(link))) {
+                txt.contains("Instant", true) || linkLower.contains("r2.cloudflarestorage.com") ||
+                    linkLower.contains("workers.dev") -> {
+                    val direct = if (txt.contains("Instant", true)) {
+                        try {
+                            val r = app.get(link, referer = finalUrl, headers = HTML_HEADERS, allowRedirects = false, timeout = 10)
+                            val loc = r.headers["location"]?.takeIf { it.isNotBlank() }
+                            sanitizeUrl(
+                                when {
+                                    loc != null && loc.contains("url=") -> loc.substringAfter("url=")
+                                    loc != null && loc.startsWith("http") -> loc
+                                    else -> link
+                                }
+                            )
+                        } catch (_: Throwable) {
+                            link
+                        }
+                    } else link
+                    if (direct.startsWith("http") && !isArchiveUrl(direct) &&
+                        emitted.add(dedupeKey(direct)) && isDirectLinkNotDead(direct)
+                    ) {
                         callback.invoke(
                             newExtractorLink(
                                 source = name,
-                                name = "GDFlix$metaTag [Direct]",
-                                url = link,
+                                name = "GDFlix$metaTag [GDFlix Direct]$sizeSuffix",
+                                url = direct,
                                 type = ExtractorLinkType.VIDEO
                             ) {
                                 this.quality = quality
+                                this.headers = PLAYER_HEADERS
                             }
                         )
                     }
                 }
                 linkLower.contains("gofile.io") -> {
                     try {
-                        loadExtractor(link, url, subtitleCallback, callback)
+                        loadExtractor(link, finalUrl, subtitleCallback, callback)
                     } catch (_: Throwable) {
                     }
                 }
             }
         }
     }
+
 
     private suspend fun resolveHubDrive(
         url: String,

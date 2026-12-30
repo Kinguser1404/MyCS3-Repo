@@ -1,7 +1,7 @@
-version = 5
+version = 6
 
 cloudstream {
-    description = "Mirror Player v5 — Rich playlist.json posters/plot/year, 4K/HEVC/audio/size episode labels, total pack size summary, remote dead-host blocklist, Speed Pack, HubCloud packs, Pixeldrain /l/ lists, GDFlix, fastdl.beer."
+    description = "Mirror Player v6 — GDFlix R2 (.r2.dev), Direct MGT (indexserver.shop), Cloud workers.dev (%20 fix), GDFlix & PixelDrain fallback mirrors, strict 401 skip for dead HubCloud R2, browser UA, size tags, playlist.json, HubCloud packs, Pixeldrain /l/ lists, fastdl.beer."
     authors = listOf("Custom")
     status = 1
     tvTypes = listOf("Movie", "TvSeries")
